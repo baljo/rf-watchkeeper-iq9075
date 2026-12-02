@@ -1,5 +1,9 @@
 # Data retention and repository hygiene
 
+## Verified one-time archive and cleanup — 2 December 2026
+
+After explicit user approval, 45 older useful satellite raws and 13 offline bakeoff assets were archived to the approved PC, fully checksum/restore verified, then removed from the EVK: **31.50 GiB** allocated recovery. This is a one-time archival exception; automatic protection/retention remains unchanged. September originals, explicit references, pins, images/history, Small models and runtime inputs remain preserved. [Executed file list, validation, private-receipt locations and archive rollback](evidence/storage-audit-20261202/execution.md). Do not remove the remaining bakeoff inputs.json or production/shadow trees. The initial storage-audit proposal is historical, not a second pending cleanup.
+
 ## Tower/ATIS retention and Rally suspension — 14 October 2026
 
 Ordinary Tower audio now expires after **14 days**, ATIS after **7 days**, from the original UTC recording ID. Review queues and terminal processing failures do not prevent expiry; permanent pins/references and genuine running jobs remain protected. Metadata/databases and ASR outputs remain. The daily `rf-watchkeeper-audio-retention.timer` runs at 02:30 UTC and stays operational when acquisition is suspended. This supersedes older 30-day Tower and unbounded ATIS statements below; satellite cleanup policy remains unchanged.

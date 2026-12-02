@@ -100,3 +100,8 @@ Read-only inspection used hostname/date/df/uptime; systemctl list-units/list-tim
 Some first shell checks encountered absent atis-config.json/asr_qualcomm.py and unsupported BusyBox find -printf; actual source paths/ls output were used instead. An optional aggregate deletion-history shell command failed local quoting and never executed remotely; only directly observed durable events are claimed. No code change means no regression suite was needed; no inference/decoder/cleanup/restart tests were run. Service restart/reboot persistence was not induced or tested. Existing independent boot catch-up was observed, not a controlled persistence test.
 
 Standing completion check: live state and dated data inspected; sanitized evidence/proposal and project log provided; no production patch or rollback code applicable; production behavior unchanged; proposed/executed state separated; privacy review excludes precise coordinates/credentials/transcripts/private runtime databases. Git publication and remote commit verification are reported in the audit chat. Outstanding: external archive destination, archive checksums/restore trial, explicit cleanup approval and future execution verification. No 30–45 GB recovery is claimed as executed.
+
+
+## Approved execution follow-up — 2 December 2026
+
+The user subsequently approved A+B and selected the PC archive. The verified archive and exact 58-file removal recovered 31.50 GiB. See the [executed result, validation and rollback](execution.md); the proposal above remains the original dated audit record.

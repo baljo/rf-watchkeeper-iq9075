@@ -1,0 +1,136 @@
+{
+  "archive_verified_files": 1669,
+  "archive_verified_bytes": 34473594352,
+  "archive_verified_at_utc": "2026-12-02T19:48:12.369680+00:00",
+  "source_manifest_sha256": "1c116524403bd96eb0fd2842824f2c08dda807db05b1f7d703d52fa60964da68",
+  "sqlite_integrity": "ok",
+  "restoration_trials": [
+    "recordings/satellite/M2-3_20261003_221412_137900000.cu8",
+    "evaluation/atis-model-bakeoff-20261007/models/ggml-small.bin"
+  ],
+  "removed_files": 58,
+  "allocated_bytes_removed": 33817919488,
+  "logical_bytes_removed": 33817737692,
+  "removed_at_utc": "2026-12-02T19:49:44.557746+00:00",
+  "disk_before": {
+    "total": 114566369280,
+    "available": 22021365760,
+    "used": 87559352320
+  },
+  "disk_after": {
+    "total": 114566369280,
+    "available": 55836020736,
+    "used": 53744697344
+  },
+  "preserved_dependencies_and_references": 256,
+  "baseline_mismatches": [],
+  "pinned_files_checked": 30,
+  "pinned_files_unchanged": true,
+  "prior_image_rows_preserved": true,
+  "meteor_database_before": {
+    "meteor_passes": 222,
+    "meteor_images": 1230,
+    "image_paths_missing": 0
+  },
+  "meteor_database_after": {
+    "meteor_passes": 222,
+    "meteor_images": 1230,
+    "image_paths_missing": 0
+  },
+  "services_before": {
+    "scheduler": [
+      "ActiveState=active",
+      "MainPID=10515",
+      "NRestarts=0"
+    ],
+    "dashboard": [
+      "ActiveState=active",
+      "MainPID=1005",
+      "NRestarts=0"
+    ],
+    "atis-process": [
+      "ActiveState=active",
+      "MainPID=1009",
+      "NRestarts=0"
+    ],
+    "atis-shadow": [
+      "ActiveState=active",
+      "MainPID=1010",
+      "NRestarts=0"
+    ],
+    "interpreter": [
+      "ActiveState=active",
+      "MainPID=1006",
+      "NRestarts=0"
+    ],
+    "meteor-cleanup": [
+      "ActiveState=active",
+      "UnitFileState=enabled",
+      "LastTriggerUSec=Wed 2026-12-02 19:39:21 UTC"
+    ],
+    "audio-retention": [
+      "ActiveState=active",
+      "UnitFileState=enabled",
+      "LastTriggerUSec=Wed 2026-12-02 19:09:11 UTC"
+    ]
+  },
+  "services_after": {
+    "scheduler": [
+      "ActiveState=active",
+      "MainPID=10515",
+      "NRestarts=0"
+    ],
+    "dashboard": [
+      "ActiveState=active",
+      "MainPID=1005",
+      "NRestarts=0"
+    ],
+    "atis-process": [
+      "ActiveState=active",
+      "MainPID=1009",
+      "NRestarts=0"
+    ],
+    "atis-shadow": [
+      "ActiveState=active",
+      "MainPID=1010",
+      "NRestarts=0"
+    ],
+    "interpreter": [
+      "ActiveState=active",
+      "MainPID=1006",
+      "NRestarts=0"
+    ],
+    "meteor-cleanup": [
+      "ActiveState=active",
+      "UnitFileState=enabled",
+      "LastTriggerUSec=Wed 2026-12-02 19:39:21 UTC"
+    ],
+    "audio-retention": [
+      "ActiveState=active",
+      "UnitFileState=enabled",
+      "LastTriggerUSec=Wed 2026-12-02 19:09:11 UTC"
+    ]
+  },
+  "http_before": {
+    "/": {
+      "status": 200,
+      "bytes": 120837
+    },
+    "/api/meteor": {
+      "error": "timed out"
+    }
+  },
+  "http_after": {
+    "/": {
+      "status": 200,
+      "bytes": 120837
+    },
+    "/api/meteor/image/8": {
+      "status": 200,
+      "bytes": 1638328
+    },
+    "/api/meteor": {
+      "error": "timed out"
+    }
+  }
+}

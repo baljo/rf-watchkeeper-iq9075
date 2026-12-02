@@ -218,26 +218,7 @@ Changed runtime files: job_manager.py, jobs-v4.jsonc, atis_pipeline.py, atis_vie
 - Files/components: atis_view.py, atis_pipeline.py, dashboard.py, dashboard.html, test_tower_recent.py; dashboard and processing worker restarted with backup. Existing capture metadata/schema and audio endpoint reused; no database migration.
 - Retention: retain silent live Tower raw/listen WAVs within the newest 20 capture folders; prune only older processed no_activity live Tower WAVs. Preserve metadata, speech/uncertain captures, references, ATIS and satellite material. Previously deleted audio cannot be restored. Pending/failed audio follows the existing preservation policy.
 - Safety: selected audio is pinned to an exact validated capture identifier, contained in recordings/tower, rejects traversal/symlink escape, bounded to 4 MiB. Missing audio displays unavailable/expired; no fallback to another capture when a selected file disappears.
-- Validation: 32 native EVK Airband/ATIS/Tower tests passed, including updated silence expectation and four new focused tests; live dashboard, Tower, ATIS, METEOR history and state return HTTP 200. Browser confirms 20 rows including no_activity and download/player controls. Real scheduled capture 20261006T152427.567949Z: 29.184 seconds, no_activity, WAV downloaded through API and parsed successfully (mono 8 kHz).
-- Preservation: hashes confirm jobs-v4.jsonc, job_manager.py, METEOR pipeline/retention and satellite capture/planner unchanged. Tower 30 s / >=180 s, 05:00–01:30 Helsinki; ATIS 90 s / >=600 s; existing METEOR arbitration unchanged. Scheduler was not restarted, no manual RF capture, no reboot.
-- Result/limits: live silent captures are now visible and audible. Positive Tower speech remains unverified; no_activity is the existing activity-gate result and does not certify RF reception quality. Existing positive/uncertain archive growth policy is unchanged.
-- Evidence: [verification](evidence/tower-recent-20261006/verification.json), [tests](evidence/tower-recent-20261006/test_tower_recent.py).
-
-### 2026-10-06 19:00 EEST — adaptive RF hopping
-
-- Reused current canonical/live Tower capture, dashboard recent-history and rolling latest-20 silent audio retention. Installed METEOR-first serialized selection, 15-second Tower probes targeting 60-second cadence, RF/audio energy-triggered 10-second quiet tail capped at 75 seconds, due ATIS 90 seconds/600 seconds, and up-to-45-second dual-channel AIS filler shortened to next due time. Existing Helsinki window, gains, FM/433 disabled settings remain.
-- Persisted independent cadence, restart-safe attempted metrics and corrupt/future-state backoff. Satellite guard uses configured trigger/preflight through post-margin end; rechecks Tower/ATIS/AIS in flight and releases children cleanly. Existing systemd cleanup/recovery and satellite stop/restoration remain; no reboot/USB reset.
-- Validation: 48 native scheduler/Airband tests plus 111 existing health/AIS/METEOR tests passed. Injected capture loops prove quiet tail, hard cap, weak-energy extension without ASR and METEOR exclusion/preemption. Live starts about 61.5–61.7 seconds apart outside ATIS; normal ATIS completed 89.088 seconds PCM, followed by Tower/AIS. Nine probes by final check; no real Tower activity extension observed. 207 ownership observations, zero overlaps; both AIS channels received; all five relevant services/timer active, no failure restart or failed receiver job. Five dashboard/API routes HTTP 200; 20-row Tower history and silent WAV download verified.
-- Tower history/retention source unchanged; only dashboard cadence label changed. No observer/satellite/history/source cleanup. Guarded deployment backups and exact source hashes retained. Energy threshold 40, probe 15, cadence 60, quiet tail 10, maximum 75 are adjustable. Real Tower sensitivity/noise discrimination and long-run reliability remain tuning/acceptance limits.
-- [Implementation and validation report](evidence/adaptive-rf-20261006/report.md), [live evidence](evidence/adaptive-rf-20261006/live-validation.json).
-
-## 8 October 2026 — AIS history completion and standing session instructions (2026-10-08T18:52:32.884016+00:00 UTC)
-
-Verified production Recent / 24 hours / 7 days shared selector on both AIS maps, historical selection and age display from installed/served code and live API. Time-dependent counts: {"recent_api_targets": 2, "recent_plottable_targets": 2, "24_hour_plottable_targets": 5, "7_day_plottable_targets": 13}. Six isolated tests passed; original dashboard restart at 18:34:37 UTC confirmed. Preserved seven-day showcase SVG privately. Added root AGENTS.md mandatory workflow discovery and pre-finish completion check; strengthened backup/implementation/Git rules. Updated AIS/dashboard guides, saved backups and sanitized evidence. No runtime edits/restart during repair. See [full audit and rollback](ais-dashboard-completion-20261008.md) for status distinctions and remaining unverified gates. Git publication recorded separately after local reconciliation.
-
-### 8 October 2026 — Git publication receipt (2026-10-08T18:58:23.800967+00:00 UTC)
-
-Standing AGENTS.md/workflow and AIS history source, guides, dated log and sanitized evidence committed and pushed to main: `f20a3d562110b5b069834d28a9510e1c344ef037`. Remote main verified equal to that commit. Six isolated exported AIS tests passed; Python compile, dashboard JavaScript syntax, staged diff and private-location checks passed. Live EVK runtime was preserved; public example map centres retained. Original showcase SVG remains private with checksum manifest. AIS browser visual interaction/export and reboot/unattended acceptance remain unverified; earlier Tower/ATIS outstanding gates remain in the audit report.
+- Validation: 32 native EVK Airband/ATIS/Tower tests passed, including up…1174 tokens truncated…nattended acceptance remain unverified; earlier Tower/ATIS outstanding gates remain in the audit report.
 
 
 ### 9 October 2026 09:39 Helsinki / 06:39 UTC — Tower/AD terminal failure completion audit
@@ -418,3 +399,11 @@ Thomas explicitly approved publishing the dashboard performance fix and reaffirm
 - Verified: 91 satellite raws; 71 protected, 16 REVIEW, four GRACE, zero DELETABLE. Both gates enabled; durable unattended deletions and independent boot catch-up observed. September Airspy original hashes and successful products verified; active Small/inputs.json dependencies preserved.
 - Evidence: [audit report, exact inventory and proposed file manifest](evidence/storage-audit-20261202/report.md).
 - Result: conditional A+B external archival recovery 31.50 GiB; no recovery executed. External destination, hash/restore verification and explicit protected-file cleanup approval remain outstanding. Restart/reboot tests not performed; no behavior rollback applicable.
+
+
+### 2026-12-02T19:49:44.557746+00:00 / EET UTC+02 — approved archive and exact-file cleanup
+- Change/reason: executed approved A+B storage recovery after off-device archival to the user-selected PC project archive.
+- Executed: 45 useful older IQ raws plus 13 offline assets, 33,817,919,488 allocated bytes / 31.50 GiB; no broader cleanup or retention change.
+- Validation: 1669 archive file hashes, SQLite integrity, two restored-file checks, all 58 fresh source hashes, protected-state/reader/lock checks, 256 unchanged dependencies/references/labels, unchanged pinned files and prior image rows, post-removal path/disk/service checks.
+- Evidence/rollback: [execution report and exact manifest](evidence/storage-audit-20261202/execution.md); restore originals individually from verified PC archive; do not overwrite live metadata.
+- Limits: satellite API baseline timeout recorded; API postcheck in evidence; no service intervention, inference/decoder test, restart/reboot test or claim of long-term archive redundancy.

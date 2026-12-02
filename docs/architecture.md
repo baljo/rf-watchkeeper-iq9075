@@ -1,5 +1,9 @@
 # Architecture and data flow
 
+## Archived offline data — 2 December 2026
+
+A one-time approved archive moved the retained copies of 45 older useful IQ raws and 13 offline bakeoff assets to the user-selected PC archive, after complete checksum/restoration checks; only the listed originals were unlinked on EVK. Capture metadata, decoder products/history, explicit references and production Small models remain on EVK. Production/shadow still read bakeoff inputs.json; that dependency remains present. Live capture/retention policy is unchanged. Offline Medium/Turbo/GGML replay now requires restoring the archived assets to their original paths; the PC archive is not used by ongoing capture/services. [Executed manifest, verification and rollback](evidence/storage-audit-20261202/execution.md).
+
 ## Tower/ATIS retention and Rally suspension — 14 October 2026
 
 Ordinary Tower audio now expires after **14 days**, ATIS after **7 days**, from the original UTC recording ID. Review queues and terminal processing failures do not prevent expiry; permanent pins/references and genuine running jobs remain protected. Metadata/databases and ASR outputs remain. The daily `rf-watchkeeper-audio-retention.timer` runs at 02:30 UTC and stays operational when acquisition is suspended. This supersedes older 30-day Tower and unbounded ATIS statements below; satellite cleanup policy remains unchanged.
