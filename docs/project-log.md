@@ -411,3 +411,10 @@ Thomas explicitly approved publishing the dashboard performance fix and reaffirm
   two historical/zero fresh positions, 296 frames, zero drops. Five cached
   requests: 0.005 seconds. Capture identity/attempts/expiry unchanged.
 - Same UI rollback and reboot/unattended limits as the map deployment.
+
+
+### 2026-12-02 19:09 UTC / 21:09 EET (audit start) — read-only storage and retention audit
+- Change/reason: documented live storage growth and an approval-only archive/removal proposal; no EVK mutations or service intervention.
+- Verified: 91 satellite raws; 71 protected, 16 REVIEW, four GRACE, zero DELETABLE. Both gates enabled; durable unattended deletions and independent boot catch-up observed. September Airspy original hashes and successful products verified; active Small/inputs.json dependencies preserved.
+- Evidence: [audit report, exact inventory and proposed file manifest](evidence/storage-audit-20261202/report.md).
+- Result: conditional A+B external archival recovery 31.50 GiB; no recovery executed. External destination, hash/restore verification and explicit protected-file cleanup approval remain outstanding. Restart/reboot tests not performed; no behavior rollback applicable.
