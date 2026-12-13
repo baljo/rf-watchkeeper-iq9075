@@ -407,3 +407,8 @@ Thomas explicitly approved publishing the dashboard performance fix and reaffirm
 - Validation: 1669 archive file hashes, SQLite integrity, two restored-file checks, all 58 fresh source hashes, protected-state/reader/lock checks, 256 unchanged dependencies/references/labels, unchanged pinned files and prior image rows, post-removal path/disk/service checks.
 - Evidence/rollback: [execution report and exact manifest](evidence/storage-audit-20261202/execution.md); restore originals individually from verified PC archive; do not overwrite live metadata.
 - Limits: satellite API baseline timeout recorded; API postcheck in evidence; no service intervention, inference/decoder test, restart/reboot test or claim of long-term archive redundancy.
+
+
+## METEOR history candidate - 13 December 2026
+
+15:38 EET. Updated dashboard.py, dashboard.html, meteor_store.py and meteor_retention.py to reduce repeated METEOR queries, metadata serialization and hidden polling. Added paging, tests and a guarded deploy helper. Synthetic 250-record inventory improved from 3.99 to 0.29 seconds with equal output. No configuration or retention policy changes. Windows tests have platform limitations. SSH denied, production unchanged. [Tests and outstanding checks](evidence/meteor-history-20261213.md).

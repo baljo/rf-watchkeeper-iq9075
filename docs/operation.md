@@ -61,3 +61,8 @@ Routine review uses the independent [Tower review policy](tower-anomaly.md): two
 ## Dashboard validation overload fix — 15 October 2026
 
 The dashboard service was restarted to load bounded queue selection and shared validation responses. Reload existing browser tabs for the pending-request guard. GET validation data can be up to ten seconds old; successful review saves invalidate immediately. Do not restart RF collection to recover dashboard polling. [Results and rollback](evidence/dashboard-performance-20261015/completion.md).
+
+
+## METEOR history candidate - 13 December 2026
+
+After comparing live files, run `python deploy_meteor_history.py --check` in the full Git checkout and then `python deploy_meteor_history.py root@EVK_HOST` with the actual SSH destination. The helper requires the original and updated Git blobs, rejects mismatches except CRLF, saves a private backup, restarts only rf-watchkeeper-dashboard.service and checks the first page. It attempts restoration on a failed health check. For manual rollback restore dashboard.py, dashboard.html, meteor_store.py and meteor_retention.py from that backup and restart only the dashboard. Reload open clients and verify live paging, pin state and RF health. [Tests and outstanding checks](evidence/meteor-history-20261213.md).

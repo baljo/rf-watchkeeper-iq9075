@@ -181,6 +181,7 @@ Course and heading are shown only when present in the received AIS messages.
 <p class="meta">Only managed passes and live capture timers are listed. Directions use cached orbital elements; pass times use the scheduled capture boundaries. Recording margins include time before and after the pass.</p>
 </section><h2 class="section">METEOR satellite imagery</h2><section class="card">
 <p id="meteor-status" role="status">Loading pass history…</p>
+<button id="meteor-more" type="button" hidden>Load older passes</button>
 <p id="meteor-disk" class="meta" role="status"></p>
 <p id="meteor-retention" class="meta" role="status"></p><button id="meteor-keep" type="button" disabled>Keep raw recording</button>
 <div class="chart-controls"><label>Pass history<select id="meteor-pass" aria-label="METEOR pass history"></select></label><label>Image product<select id="meteor-product" aria-label="METEOR image product"></select></label></div>
@@ -1713,9 +1714,19 @@ function showMeteorPass(){
  showMeteorConditions(pass);
  showMeteorProduct();
 }
-async function loadMeteor(){
+// Thomas Vikström | 2026-12-13 15:35 EET | Load history only for visible satellite views.
+let meteorLimit=30, meteorBusy=false, meteorPending=false, meteorNext=0;
+const meteorMore=document.getElementById('meteor-more');
+async function loadMeteor(force=false){
+ if(force)meteorNext=0;
+ if(document.hidden||document.getElementById('panel-satellites').hidden)return;
+ if(meteorBusy){if(force)meteorPending=true;return;}
+ if(Date.now()<meteorNext)return;
+ meteorBusy=true;
+ meteorMore.disabled=true;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
  try{
-  const response=await fetch('/api/meteor',{cache:'no-store'});if(!response.ok)throw Error('History unavailable');
+  const response=await fetch('/api/meteor?limit='+meteorLimit,{cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('History unavailable');
   const data=await response.json(),selector=document.getElementById('meteor-pass');
   const old=selector.value,oldProduct=document.getElementById('meteor-product').value;
   meteorPasses=data.passes;meteorControlToken=data.control_token;selector.replaceChildren();
@@ -1724,17 +1735,30 @@ async function loadMeteor(){
   const selected=meteorPasses.find(p=>p.pass_id===old)||meteorPasses.find(p=>['SUCCESS','PARTIAL_SUCCESS'].includes(p.classification))||meteorPasses[0];
   if(selected){selector.value=selected.pass_id;showMeteorPass();if(selected.pass_id===old&&[...document.getElementById('meteor-product').options].some(o=>o.value===oldProduct)){document.getElementById('meteor-product').value=oldProduct;showMeteorProduct();}}
   else{document.getElementById('meteor-status').textContent='No processed METEOR passes yet.';}
+  meteorMore.hidden=meteorPasses.length>=data.total;
+  meteorMore.textContent='Load older passes ('+meteorPasses.length+' of '+data.total+')';
   meteorLoaded=true;
- }catch(error){document.getElementById('meteor-status').textContent='Satellite history unavailable. Retry shortly.';}
+  meteorNext=Date.now()+60000;
+ }catch(error){
+  meteorNext=Date.now()+10000;
+  document.getElementById('meteor-status').textContent=meteorLoaded?'Refresh failed. Showing cached passes. Retrying…':'Satellite history unavailable. Retrying…';
+ }finally{
+  clearTimeout(timeout);meteorBusy=false;meteorMore.disabled=false;
+  if(meteorPending){meteorPending=false;loadMeteor(true);}
+ }
 }
 document.getElementById('meteor-pass').addEventListener('change',showMeteorPass);
 document.getElementById('meteor-product').addEventListener('change',showMeteorProduct);
 document.getElementById('meteor-keep').addEventListener('click',async()=>{
  const pass=meteorPasses.find(p=>p.pass_id===document.getElementById('meteor-pass').value);if(!pass)return;
- try{const response=await fetch('/api/meteor/pin',{method:'POST',headers:{'Content-Type':'application/json','X-Watchkeeper-Token':meteorControlToken},body:JSON.stringify({id:pass.pass_id,keep:!pass.pinned})});const data=await response.json();if(!response.ok)throw Error(data.error||'Keep update failed');await loadMeteor();}
+ try{const response=await fetch('/api/meteor/pin',{method:'POST',headers:{'Content-Type':'application/json','X-Watchkeeper-Token':meteorControlToken},body:JSON.stringify({id:pass.pass_id,keep:!pass.pinned})});const data=await response.json();if(!response.ok)throw Error(data.error||'Keep update failed');await loadMeteor(true);}
  catch(error){document.getElementById('meteor-retention').textContent=error.message;}
 });
-loadMeteor();setInterval(loadMeteor,60000);
+meteorMore.addEventListener('click',()=>{meteorLimit+=30;loadMeteor(true);});
+const refreshMeteor=()=>loadMeteor();
+new MutationObserver(refreshMeteor).observe(document.getElementById('panel-satellites'),{attributes:true,attributeFilter:['hidden']});
+document.addEventListener('visibilitychange',refreshMeteor);
+refreshMeteor();setInterval(refreshMeteor,5000);
 
 
 let scheduleBusy=false;

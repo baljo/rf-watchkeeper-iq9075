@@ -88,3 +88,8 @@ path. Leaflet served locally; OSM background optional. [Details](adsb-session.md
 Position projection runs in an isolated Python worker (two-second parent timeout),
 cached for ten seconds, so busy dashboard threads cannot consume its SQLite
 execution budget. This corrected a final-check contention timeout.
+
+
+## METEOR history candidate - 13 December 2026
+
+The candidate dashboard shares a 60-second history snapshot, invalidates on pin changes and serves an optional newest-first limit. The first request still constructs the inventory. Serializing each database record once removes repeated JSON work but substring matching still scales with both archive sizes. A grouped query retrieves newest image products. Existing protection criteria and the previous 500-row database history window remain unchanged. [Tests and outstanding checks](evidence/meteor-history-20261213.md).

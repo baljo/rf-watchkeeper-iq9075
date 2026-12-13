@@ -217,14 +217,17 @@ def inventory_records(root, c):
         r = json.loads(path.read_text())
         if r.get('owner') == 'meteor-retention-legacy-v1' and not Path(r['iq']).exists():
             records.append((path, r))
+    # Thomas Vikström | 2026-12-13 15:34 EET | Preserve substring matching, serialize each row only once.
+    searchable = [(pid, meta, json.dumps(meta)) for pid, meta in history]
     for path, r in records:
         name = Path(r['iq']).name
         if name in protected:
             r['explicit_protection'] = protected[name]
-        matches = [meta for _, meta in history if r['iq'] in json.dumps(meta)]
+        matched = [(pid, meta) for pid, meta, serialized in searchable if r['iq'] in serialized]
+        matches = [meta for _, meta in matched]
         if any(meta.get('reference') is True or meta.get('regression') is True or meta.get('pinned') is True or meta.get('explicit_protection') or str(meta.get('source', '')).startswith('imported') for meta in matches):
             r.setdefault('explicit_protection', 'Imported/reference provenance in preserved database history')
-        r['historical_useful_images'] = any(pid in useful_ids for pid, meta in history if r['iq'] in json.dumps(meta))
+        r['historical_useful_images'] = any(pid in useful_ids for pid, _ in matched)
         r['historical_useful_images'] = bool(r.get('historical_useful_images')) or any(any(re.fullmatch(r'MSU-MR-[1-6]', im.get('product', '')) and im.get('width', 0) >= 256 and im.get('height', 0) >= settings(c)['useful_min_lines'] for im in meta.get('images', [])) for meta in matches)
     return records
 

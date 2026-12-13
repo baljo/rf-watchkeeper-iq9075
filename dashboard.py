@@ -31,6 +31,23 @@ _schedule_checked = 0
 _state_workers = threading.BoundedSemaphore(2)
 
 
+# Thomas Vikström | 2026-12-13 15:34 EET | Share one history build across dashboard clients.
+_history_lock = threading.Lock()
+_history_cache = None
+_history_expires = 0
+
+
+def meteor_page(limit=None):
+    global _history_cache, _history_expires
+    with _history_lock:
+        if _history_cache is None or time.monotonic() >= _history_expires:
+            config = json.loads((ROOT / 'meteor-config.json').read_text())
+            _history_cache = meteor_retention.dashboard(ROOT, config, meteor_store.history())
+            _history_expires = time.monotonic() + 60
+        rows = _history_cache['passes']
+        return dict(_history_cache, passes=rows[:limit], total=len(rows))
+
+
 def isolated_snapshot(log_path, status_path, transcription_path, db_path, sensor_status_path):
     """Keep state queries out of the GIL used by expensive review endpoints."""
     command = [sys.executable, str(ROOT / 'dashboard.py'), '--snapshot-only',
@@ -336,7 +353,11 @@ class Handler(BaseHTTPRequestHandler):
                 if type(request.get('keep')) is not bool:
                     raise ValueError('Boolean keep is required')
                 c = json.loads((ROOT / 'meteor-config.json').read_text())
-                return self.respond(meteor_retention.pin(ROOT, c, request.get('id', ''), request['keep']))
+                global _history_cache
+                result = meteor_retention.pin(ROOT, c, request.get('id', ''), request['keep'])
+                with _history_lock:
+                    _history_cache = None
+                return self.respond(result)
             except BlockingIOError:
                 return self.respond({'error': 'Satellite operation active; retry shortly.'}, status=409)
             except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
@@ -396,8 +417,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond({'error': 'Satellite schedule temporarily unavailable'}, status=503)
         if route == "/api/meteor":
             try:
-                c = json.loads((ROOT / 'meteor-config.json').read_text())
-                data = meteor_retention.dashboard(ROOT, c, meteor_store.history())
+                query = parse_qs(urlsplit(self.path).query)
+                limit = query.get('limit', [None])[0]
+                if limit is not None and (not limit.isdecimal() or len(limit) > 8 or int(limit) < 1):
+                    return self.respond({'error': 'Invalid history limit'}, status=400)
+                data = meteor_page(int(limit) if limit else None)
                 data['control_token'] = self.control_token
                 return self.respond(data)
             except (OSError, ValueError, sqlite3.Error):

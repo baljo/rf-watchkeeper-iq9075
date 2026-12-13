@@ -178,6 +178,15 @@ def history(db=DB):
     c=sqlite3.connect(Path(db).resolve().as_uri()+'?mode=ro',uri=True,timeout=5)
     c.row_factory=sqlite3.Row
     try:
+        # Thomas Vikström | 2026-12-13 15:34 EET | Fetch the latest products in one query.
+        products = {}
+        for image in c.execute("""SELECT id, pass_id, product, width, height FROM meteor_images
+                WHERE id IN (SELECT MAX(id) FROM meteor_images WHERE pass_id IN
+                    (SELECT pass_id FROM meteor_passes ORDER BY record_start DESC, pass_id DESC LIMIT 500)
+                    GROUP BY pass_id, product) ORDER BY rank, id"""):
+            item = dict(image)
+            item['url'] = '/api/meteor/image/' + str(item['id'])
+            products.setdefault(item.pop('pass_id'), []).append(item)
         passes=[]
         for row in c.execute('SELECT * FROM meteor_passes ORDER BY record_start DESC,pass_id DESC LIMIT 500'):
             p=json.loads(row['metadata'])
@@ -185,7 +194,7 @@ def history(db=DB):
             for key,value in dict(source='automatic_evk',receiver='RTL-SDR',capture_host='Dragonwing IQ-9075 EVK',capture_mode='automatic',reference=False).items():
                 p.setdefault(key,value)
             # Prefer current products while retaining every earlier image row and file; 2026-10-03 22:04:00 EEST, Thomas Vikström.
-            p['images']=[dict(id=i['id'],product=i['product'],width=i['width'],height=i['height'],url='/api/meteor/image/'+str(i['id'])) for i in c.execute('SELECT * FROM meteor_images WHERE pass_id=? AND id IN (SELECT MAX(id) FROM meteor_images WHERE pass_id=? GROUP BY product) ORDER BY rank,id',(row['pass_id'],row['pass_id']))]
+            p['images'] = products.get(row['pass_id'], [])
             p['retained_image_count']=p.get('image_count',len(p['images']))
             p['image_count']=len(p['images'])
             passes.append(p)

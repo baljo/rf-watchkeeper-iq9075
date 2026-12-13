@@ -106,3 +106,8 @@ Production-active `/adsb`: fixed light theme, interactive decoded-aircraft map;
 two historical markers and zero fresh positions at verification. Capture and
 expiry unchanged. [Evidence, limits and rollback](adsb-session.md). Full reboot
 and unattended expiry remain unverified.
+
+
+## METEOR history candidate - 13 December 2026
+
+Candidate only. The live schedule responded while history was empty after 68 seconds. The proposed dashboard loads 30 passes initially and expands in batches of 30. No SSH access for deployment, restart or live latency verification. [Tests and outstanding checks](evidence/meteor-history-20261213.md).
