@@ -66,3 +66,8 @@ The dashboard service was restarted to load bounded queue selection and shared v
 ## METEOR history candidate - 13 December 2026
 
 After comparing live files, run `python deploy_meteor_history.py --check` in the full Git checkout and then `python deploy_meteor_history.py root@EVK_HOST` with the actual SSH destination. The helper requires the original and updated Git blobs, rejects mismatches except CRLF, saves a private backup, restarts only rf-watchkeeper-dashboard.service and checks the first page. It attempts restoration on a failed health check. For manual rollback restore dashboard.py, dashboard.html, meteor_store.py and meteor_retention.py from that backup and restart only the dashboard. Reload open clients and verify live paging, pin state and RF health. [Tests and outstanding checks](evidence/meteor-history-20261213.md).
+
+
+### 13 December 2026, 15:41 EET — deployment guard revision
+
+The first installation stopped at a dashboard.html mismatch before any writes or restart. The revised helper preserves unrelated lines, requires unique history edits and checks the store and retention functions if their files differ. dashboard.py still needs the baseline or target version. A conflict stops installation. Backup and service rollback remain in place. No live deployment confirmed.

@@ -412,3 +412,8 @@ Thomas explicitly approved publishing the dashboard performance fix and reaffirm
 ## METEOR history candidate - 13 December 2026
 
 15:38 EET. Updated dashboard.py, dashboard.html, meteor_store.py and meteor_retention.py to reduce repeated METEOR queries, metadata serialization and hidden polling. Added paging, tests and a guarded deploy helper. Synthetic 250-record inventory improved from 3.99 to 0.29 seconds with equal output. No configuration or retention policy changes. Windows tests have platform limitations. SSH denied, production unchanged. [Tests and outstanding checks](evidence/meteor-history-20261213.md).
+
+
+### 13 December 2026, 15:41 EET — deployment guard revision
+
+The first installation stopped at a dashboard.html mismatch before any writes or restart. The revised helper preserves unrelated lines, requires unique history edits and checks the store and retention functions if their files differ. dashboard.py still needs the baseline or target version. A conflict stops installation. Backup and service rollback remain in place. No live deployment confirmed.

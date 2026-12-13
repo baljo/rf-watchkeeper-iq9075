@@ -34,3 +34,10 @@ Local timing with time.perf_counter around inventory_records using identical tem
 4–6. Project log, status, architecture and operation updated with rollback instructions.
 7–9. Implemented and locally tested only. No deployment, production activation, reboot, unattended or live performance verification. No current archive count claimed.
 10–11. Reviewed changed paths for private data and size. No new location, credentials, capture, ASR, retention thresholds or cleanup permissions. No user recordings modified.
+
+
+### 13 December 2026, 15:41 EET — deployment guard revision
+
+The first installation stopped at a dashboard.html mismatch before any writes or restart. The revised helper preserves unrelated lines, requires unique history edits and checks the store and retention functions if their files differ. dashboard.py still needs the baseline or target version. A conflict stops installation. Backup and service rollback remain in place. No live deployment confirmed.
+
+Follow-up completion check. Live service active per installer output, SSH denied from the workspace. python deploy_meteor_history.py --check passed. python -m unittest test_deploy_meteor_history passed 4/4 with simulated service and HTTP calls covering unrelated CRLF edits, duplicate anchors, conflict and rollback. Clean baseline, source mismatch and failed response simulations passed separately. Git retains source and tests. Changed paths checked for sensitive data. Operator guide and log updated. Production, retention policy, architecture and prior verification limits unchanged. Native deployment, persistence and unattended checks outstanding.

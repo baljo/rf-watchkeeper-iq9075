@@ -1,4 +1,4 @@
-# Thomas Vikström | 2026-12-13 15:37 EET | Deploy the reviewed history update over SSH with baseline checks and rollback.
+# Thomas Vikström | 2026-12-13 15:40 EET | Apply verified history edits while preserving unrelated EVK changes.
 import base64
 import hashlib
 import json
@@ -14,7 +14,7 @@ FILES = {
 }
 
 REMOTE = r"""# Thomas Vikström | 2026-12-13 15:37 EET | Check and install only four dashboard sources.
-import base64, json, shutil, subprocess, tempfile, time, urllib.request
+import base64, difflib, json, shutil, subprocess, tempfile, time, urllib.request
 from pathlib import Path
 root = Path('/root/rf-watchkeeper')
 unit = 'rf-watchkeeper-dashboard.service'
@@ -25,13 +25,71 @@ def install(src, dst):
         temp = Path(f.name)
     shutil.copy2(src, temp)
     temp.replace(dst)
+def merge(name, live, before, after):
+    # Compare complete lines as bytes so unrelated local text and line endings survive.
+    def lines(data):
+        return [s.rstrip(b'\r\n') for s in data.splitlines(keepends=True)]
+    old, new, current = map(lines, (before, after, live))
+    if current == new:
+        return live
+    if current != old:
+        if name == 'dashboard.py':
+            raise SystemExit('Server source differs. No deployment.')
+        if name == 'dashboard.html':
+            for marker in (b'id="panel-satellites"', b'id="meteor-pass"', b'let meteorPasses='):
+                if live.count(marker) != 1:
+                    raise SystemExit('Unexpected satellite controls. No deployment.')
+            if b'id="meteor-more"' in live or b'let meteorLimit=' in live:
+                raise SystemExit('History changes already present. No deployment.')
+        else:
+            start, end = {
+                'meteor_store.py': (b'def history(', b'def image_file('),
+                'meteor_retention.py': (b'def inventory_records(', b'def sync_db(')
+            }[name]
+            def section(rows):
+                starts = [i for i, row in enumerate(rows) if row.startswith(start)]
+                ends = [i for i, row in enumerate(rows) if row.startswith(end)]
+                if len(starts) != 1 or len(ends) != 1 or starts[0] >= ends[0]:
+                    raise SystemExit('Unexpected function boundaries in ' + name)
+                return rows[starts[0]:ends[0]]
+            if section(old) != section(current):
+                raise SystemExit('History function differs in ' + name + '. No deployment.')
+    result = live.splitlines(keepends=True)
+    edits = []
+    for tag, a, b, x, y in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag == 'equal':
+            continue
+        # Insertions must have a unique following anchor. Never guess based on line numbers.
+        stop = b if b > a else a + 1
+        while stop < len(old) and (not old[stop-1].strip() or
+                sum(row == old[a] for row in old) > 1 and stop < a+3):
+            stop += 1
+        needle = old[a:stop]
+        hits = [i for i, line in enumerate(current)
+                if line == needle[0] and current[i:i+len(needle)] == needle]
+        if len(hits) != 1 or (edits and hits[0] < edits[-1][1]):
+            raise SystemExit('Conflict in %s near baseline line %d. No deployment.' % (name, a+1))
+        i = hits[0]
+        eol = b'\r\n' if result[i].endswith(b'\r\n') else b'\n'
+        edits.append((i, i+b-a, [line+eol for line in new[x:y]]))
+    for i, j, replacement in reversed(edits):
+        result[i:j] = replacement
+    merged = b''.join(result)
+    if current == old and lines(merged) != new:
+        raise SystemExit('Patch verification failed for ' + name)
+    print(name, 'verified edits:', len(edits), flush=True)
+    return merged
+
 service('is-active')
+originals = {}
 with tempfile.TemporaryDirectory(dir=root) as work:
     for name, pair in payload.items():
         path = root / name
         before, after = map(base64.b64decode, pair)
-        if path.is_symlink() or path.read_bytes().replace(b'\r\n', b'\n') != before.replace(b'\r\n', b'\n'):
-            raise SystemExit('Live source differs, no deployment: ' + name)
+        if path.is_symlink() or not path.is_file():
+            raise SystemExit('Expected regular file: ' + name)
+        originals[name] = path.read_bytes()
+        after = merge(name, originals[name], before, after)
         if name.endswith('.py'):
             compile(after, name, 'exec')
         staged = Path(work) / name
@@ -41,6 +99,8 @@ with tempfile.TemporaryDirectory(dir=root) as work:
     print('Backup', backup, flush=True)
     for name in payload:
         shutil.copy2(root / name, backup / name)
+        if (backup / name).read_bytes() != originals[name]:
+            raise SystemExit('Source changed during staging. No deployment.')
     try:
         for name in payload:
             install(Path(work) / name, root / name)
@@ -90,6 +150,6 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--check']:
         print('Local Git blobs and deployment syntax verified')
     elif len(sys.argv) == 2 and sys.argv[1].startswith('root@'):
-        subprocess.run(['ssh', '-o', 'ConnectTimeout=8', sys.argv[1], 'python3 -'], input=program, check=True)
+        sys.exit(subprocess.run(['ssh', '-o', 'ConnectTimeout=8', sys.argv[1], 'python3 -'], input=program).returncode)
     else:
         sys.exit('Specify --check or root@EVK_HOST')
