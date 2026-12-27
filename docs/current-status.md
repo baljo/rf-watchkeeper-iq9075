@@ -1,8 +1,14 @@
 # Current project status — 10 October 2026
 
+## RF watchdog, 27 December 2026
+
+The EVK now checks three consecutive failed jobs and a 900-second sample limit even during an ordinary job. The dashboard and service journal report failures and recoveries. No external notification destination. The earlier METEOR scheduling repair survived an automatic reboot and the 27 December pass recorded IQ but yielded no imagery. [IQ investigation](evidence/m23-iq-20261227.md).
+
+[Deployment, regression tests and rollback](evidence/rf-watchdog-20261227.md)
+
 ## METEOR scheduling recovery, 27 December 2026
 
-Automatic scheduling recovered with six M2-3 reservations. M2-4 remains excluded pending fresh orbital elements. The watchdog detected the real stale plan and the dispatcher acknowledged the next trigger. Actual post-repair RF capture and reboot persistence remain unverified.
+Automatic scheduling recovered with six M2-3 reservations. M2-4 remains excluded pending fresh orbital elements. The watchdog detected the real stale plan and the dispatcher acknowledged the next trigger. Later that evening the EVK rebooted and completed the first automatic recording.
 
 [Incident, verification and rollback](evidence/planner-20261227.md)
 

@@ -91,27 +91,75 @@ def set_state(status, detail, serial='V4MAIN01', path=None):
     with connect(path) as db:
         db.execute('INSERT OR REPLACE INTO rf_health_state VALUES(?,?,?,?)', (serial, stamp(), status, detail))
 
+def sample_health(db, serial, cfg):
+    """Only completed jobs with an outcome count. A successful probe also resets the streak."""
+    boot = boot_id()
+    limit = cfg.get('consecutive_failure_limit', 3)
+    maximum = cfg.get('max_heartbeat_seconds', 900)
+    if type(limit) is not int or not 1 <= limit <= 100 or type(maximum) is not int or not 60 <= maximum <= 86400:
+        raise ValueError('Invalid RF watchdog thresholds')
+    last = db.execute("""SELECT * FROM rf_health_jobs WHERE receiver_serial=? AND boot_id=?
+        AND capture_ok=1 AND completion_time IS NOT NULL
+        ORDER BY completion_time DESC,id DESC LIMIT 1""", (serial, boot)).fetchone()
+    since = last['completion_time'] if last else ''
+    failures = db.execute("""SELECT count(*) FROM rf_health_jobs WHERE receiver_serial=?
+        AND boot_id=? AND completion_time>=? AND capture_ok=0
+        AND (completion_time>? OR id>?)""",
+        (serial, boot, since, since, last['id'] if last else 0)).fetchone()[0]
+    age = time.time() - timestamp(since) if last else None
+    # Use uptime for the first heartbeat grace period. A previous boot cannot prove health.
+    elapsed = age if age is not None else float(Path('/proc/uptime').read_text().split()[0])
+    reasons = []
+    if failures >= limit:
+        reasons.append(f'{failures} consecutive failed RF jobs')
+    if elapsed >= maximum or elapsed < 0:
+        reasons.append(f'{int(elapsed)} s since last samples' if last else 'No samples since boot')
+    return last, age, failures, ', '.join(reasons)
+
+
+def alerts(db, serial):
+    return [dict(row) for row in db.execute("""SELECT timestamp,result,detail FROM rf_health_events
+        WHERE receiver_serial=? AND action='watchdog_alert' ORDER BY id DESC LIMIT 3""", (serial,))]
+
+
+def notify(result, detail, serial='V4MAIN01'):
+    """The monitor holds the control lock. Persist transitions across checks and reboots."""
+    with connect() as db:
+        previous = alerts(db, serial)
+    if result == 'recovered' and not previous:
+        return
+    if previous and (previous[0]['result'] == result or
+                     (result == 'detected' and previous[0]['result'] != 'recovered')):
+        return
+    event('watchdog_alert', result, detail, serial)
+
+
 def snapshot(path=None):
     rows = []
     with connect(path) as db:
-        for serial, receiver in config()['receivers'].items():
+        cfg = config()
+        for serial, receiver in cfg['receivers'].items():
             if not receiver['enabled']:
                 rows.append(dict(serial=serial, status='DISABLED', detail='Intentionally disconnected'))
                 continue
-            last = db.execute('SELECT * FROM rf_health_jobs WHERE receiver_serial=? AND capture_ok=1 ORDER BY completion_time DESC,id DESC LIMIT 1', (serial,)).fetchone()
+            last, age, streak, alarm = sample_health(db, serial, cfg)
+            notices = alerts(db, serial)
             state = db.execute('SELECT * FROM rf_health_state WHERE receiver_serial=?', (serial,)).fetchone()
             failures = db.execute('SELECT count(*) FROM rf_health_jobs WHERE receiver_serial=? AND capture_ok=0 AND completion_time>?',
                                   (serial, datetime.fromtimestamp(time.time()-86400, timezone.utc).isoformat())).fetchone()[0]
             recovery = db.execute("SELECT * FROM rf_health_events WHERE receiver_serial=? AND action NOT IN ('probe','heartbeat_stale','prepass') ORDER BY id DESC LIMIT 1", (serial,)).fetchone()
             app = db.execute("SELECT * FROM rf_health_jobs WHERE receiver_serial=? AND application_status IS NOT NULL AND application_status != 'null' ORDER BY id DESC LIMIT 1", (serial,)).fetchone()
-            age = time.time()-timestamp(last['completion_time']) if last else None
             status = 'GREEN' if age is not None and age < config()['green_seconds'] else 'YELLOW' if age is not None and age <= config()['red_seconds'] else 'RED'
             if state and state['status'] in ('BUSY', 'UNKNOWN', 'RED') and timestamp(state['checked_at']) > (timestamp(last['completion_time']) if last else 0):
                 status = state['status']
             detail=state['detail'] if state else 'Awaiting monitor'
             if last and (not state or timestamp(last['completion_time'])>timestamp(state['checked_at'])):
                 detail='Successful receiver sample acquisition'
+            reserved = status == 'BUSY' and detail.startswith('Satellite reservation:')
+            if alarm and not reserved:
+                status, detail = 'RED', alarm
             rows.append(dict(serial=serial, status=status, detail=detail,
+                             consecutive_failures=streak, watchdog_alerts=notices,
                              last_capture=dict(last) if last else None, heartbeat_age_seconds=age,
                              recent_failures=failures, last_recovery=dict(recovery) if recovery else None,
                              last_application_result=dict(app) if app else None,

@@ -1,5 +1,15 @@
 # RF health watchdog and recovery
 
+## RF watchdog, 27 December 2026
+
+The five-minute monitor evaluates current-boot samples before it accepts a recent success or pending ordinary job. Three completed failures in a row or 900 seconds without a successful sample cause RED and request staged recovery on the next check. Timer phase can add about five minutes. The limits are `consecutive_failure_limit` and `max_heartbeat_seconds` in rf-health-config.json. Until the first verified sample, the hard age check uses uptime. With no pending work the existing monitor can probe earlier.
+
+A successful sample job or verified probe resets the streak. Intentional cancellations and pending jobs neither increment nor clear it. A quiet application with real samples counts as success. The dashboard computes these checks independently on refresh. Active satellite work stays protected. A protected unknown owner defers probing and cannot be killed by the failure counter. The existing hourly reboot budget and pre-pass lead restrictions still apply. The limit starts diagnosis, never an unconditional reboot.
+
+The monitor records changes in `rf_health_events` under `watchdog_alert` and logs them through the service journal. Repeated identical states are suppressed. The top banner reports failures and 30 minutes of recovery. The health panel keeps the latest three transitions across reboot. No external delivery. An open dashboard needs a reload after deployment. Journal history can rotate at boot.
+
+[Deployment, regression tests and rollback](evidence/rf-watchdog-20261227.md)
+
 ## METEOR scheduling recovery, 27 December 2026
 
 planner_watchdog.py uses a separate ten-minute timer and a two-hour overdue threshold. At most two additional recovery batches per rolling hour are persisted in data/meteor-auto/planner-retries.json before systemctl starts. Hourly planning continues independently. Recovery skips suspended or disabled acquisition, unsynchronised time, active capture and schedule lock contention. It can start inactive enabled plan and dispatch timers and request planning when overdue. It never resets a receiver, reboots or starts capture directly. An empty fresh plan is valid. Invalid JSON needs inspection if planning cannot safely read existing claims.
@@ -11,7 +21,6 @@ Detailed implementation: [RF_HEALTH.md](legacy/rf-health.md); dated evidence: [r
 
 AIS reports native sample-processing evidence; audio reports PCM, ATIS/Tower recorded PCM, METEOR IQ/preflight bytes and exit status. Intentional satellite cancellation is separate from RF failure. V4MAIN01 is enabled/required; disabled 43300001 displays DISABLED.
 
-Age thresholds: GREEN below 900 s, YELLOW 900–1800 s, RED above 1800 s. Valid active ownership/reservations display busy; each boot needs fresh samples. Stale idle evidence triggers a probe rather than a failure solely from unscheduled inactivity. The five-minute timer supports a once-per-pass stronger check 10–15 minutes before capture.
 
 The serial-selected probe requests 256,000 samples at 256 kS/s with an eight-second timeout, requiring exactly 512,000 varied cu8 bytes and normal exit. Temporary data is removed. Probe settings do not change satellite capture policy.
 

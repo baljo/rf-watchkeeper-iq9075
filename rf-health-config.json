@@ -3,6 +3,8 @@
     "V4MAIN01": {"enabled": true, "required": true},
     "43300001": {"enabled": false, "required": false}
   },
+  "consecutive_failure_limit": 3,
+  "max_heartbeat_seconds": 900,
   "green_seconds": 900,
   "red_seconds": 1800,
   "prepass_seconds": 900,

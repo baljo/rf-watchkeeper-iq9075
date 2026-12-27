@@ -1,5 +1,11 @@
 # Architecture and data flow
 
+## RF watchdog, 27 December 2026
+
+The health monitor and dashboard snapshot use the same boot-scoped sample query. The five-minute monitor can interrupt ordinary scheduling for a guarded probe after three failed jobs or 900 seconds without samples. Transitions persist in the existing SQLite events table and appear in the systemd journal. Dashboard snapshot workers read these events for a global banner and the receiver panel. No schema or timer change.
+
+[Deployment, regression tests and rollback](evidence/rf-watchdog-20261227.md)
+
 ## METEOR scheduling recovery, 27 December 2026
 
 The hourly planner chooses the newest validated TLE independently per satellite and limits reservations through recording stop to the configured age bound. A ten-minute systemd watchdog monitors plan age independently of receiver activity. The dispatcher polls the persistent plan every 30 seconds. The satellite tab and schedule show loss of coverage even while dashboard requests succeed.

@@ -28,6 +28,7 @@ th{color:var(--muted);font-size:13px;font-weight:650}
 #atis-consensus td{white-space:normal;overflow-wrap:anywhere}#atis-consensus{margin-bottom:24px}#atis-consensus th:first-child,#atis-consensus td:first-child{min-width:135px}#atis-recent details{border-top:1px solid var(--line);padding:16px 0}#atis-recent summary{cursor:pointer;font-weight:650;line-height:1.6}#atis-recent td{white-space:normal;overflow-wrap:anywhere}#atis-recent pre{font:inherit;font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);padding:14px;border-radius:8px}#atis-recent h3{font-size:16px;margin:18px 0 8px}
 </style></head><body>
 <nav style="padding:12px"><a href="/adsb">ADS-B Live — receiver, aircraft and restoration status</a></nav><main>
+<div id="rf-watchdog-alert" role="alert" hidden style="padding:14px 18px;font-weight:700;border-left:5px solid currentColor"></div>
 <div id="acquisition-mode" role="status" hidden style="padding:16px;background:#fff1cc;color:#643c00;font-weight:bold">RF Watchkeeper suspended - acquisition paused; dashboard and retention remain available.</div>
 <header><div><div class="eyebrow">Dragonwing IQ-9075 EVK · Local RF observatory</div><h1>RF Watchkeeper</h1><div class="muted">Dual-SDR RF monitoring</div></div><div id="connection" class="pill">Connecting…</div></header>
 <p><a id="atis-review-direct-link" href="/?atis_review=1#airband" style="display:inline-block;padding:10px 16px;border:1px solid var(--accent);border-radius:8px;font-weight:650">Review saved ATIS recordings</a> <span class="muted">Open the human-reference queue; recent failed captures are listed separately.</span></p>
@@ -1432,7 +1433,27 @@ function renderAISLocalMap(data){
  );
 }
 
+function renderWatchdogAlert(data){
+ const box=document.getElementById('rf-watchdog-alert');
+ const r=(data.rf_health||[]).find(x=>x.serial==='V4MAIN01');
+ const alert=r?.watchdog_alerts?.[0];
+ const recovered=alert?.result==='recovered';
+ const age=Date.parse(data.server_time)-Date.parse(alert?.timestamp);
+ const failed=r?.status==='RED'||r?.status==='UNKNOWN';
+ let message='';
+ if(r&&r.status!=='DISABLED'){
+  if(failed)message='RF watchdog - '+r.detail;
+  else if(alert&&(!recovered||(age>=0&&age<1800000))){
+   message='RF watchdog - '+alert.detail+' ('+new Date(alert.timestamp).toLocaleTimeString()+')';
+  }
+ }
+ if(box.textContent!==message)box.textContent=message;
+ box.hidden=!message;
+ box.style.background=failed||!recovered?'#ffe4e1':'#dcfce7';
+ box.style.color=failed||!recovered?'#861c13':'#14532d';
+}
 function renderRFHealth(data){
+ renderWatchdogAlert(data);
  const root=document.getElementById('rf-health');root.replaceChildren();
  for(const r of data.rf_health||[]){
   const row=document.createElement('div'),title=document.createElement('strong');
@@ -1440,6 +1461,8 @@ function renderRFHealth(data){
   if(r.status!=='DISABLED'){
    const lines=[r.detail||'',r.last_capture?'Last capture: '+r.last_capture.job_type+' · '+new Date(r.last_capture.completion_time).toLocaleTimeString():'No successful capture yet',
     r.heartbeat_age_seconds!=null?'Last receiver heartbeat: '+Math.floor(r.heartbeat_age_seconds/60)+' min ago':'',
+    'Consecutive failed jobs: '+(r.consecutive_failures??'unknown'),
+    ...(r.watchdog_alerts||[]).map(a=>'Watchdog '+a.result+' - '+a.detail+' - '+new Date(a.timestamp).toLocaleString()),
     'Recent failures (24 h): '+(r.recent_failures??'—'),
     r.last_application_result?'Last application result: '+r.last_application_result.job_type+' · '+new Date(r.last_application_result.completion_time).toLocaleTimeString()+' · '+formatRFApplication(r.last_application_result.application_status):'',
     r.last_recovery?'Last recovery: '+r.last_recovery.action+' · '+r.last_recovery.result+' · '+r.last_recovery.detail+' · '+new Date(r.last_recovery.timestamp).toLocaleString():'Last recovery: none'];

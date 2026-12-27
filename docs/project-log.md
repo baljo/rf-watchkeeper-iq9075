@@ -435,3 +435,7 @@ An expired M2-4 forecast blocked both satellites. Five saved reservations expire
 ### 27 December 2026, 18:21 UTC - M2-3 IQ and receiver comparison
 
 Read-only EVK analysis compared seven recordings. The target had five Doppler-matched modulation detections in 162 windows, versus 36-64 detections on four image-producing passes. No stuck blocks or hard clipping. All three CADUs empty. A separate outage of 284 failed ordinary jobs preceded watchdog recovery. No evidence of continuing USB sample loss during this pass. Weak modulation is the leading explanation, with RF cause unresolved. No production changes. [Results, reproducible diagnostic, health checks and limitations](evidence/m23-iq-20261227.md)
+
+### 27 December 2026, 18:41 UTC - Bound RF watchdog BUSY deferral
+
+Deployed rf_health.py, rf_health_monitor.py, rf-health-config.json and dashboard.html. Three consecutive completed failures or 900 seconds without samples override ordinary job deferral on the five-minute timer. SQLite and journal transitions drive local dashboard notifications. No external messaging. Temporary replay detected the third failure after 80 s. 20 Python tests and three Node checks passed. The unattended 18:40:38 check succeeded, with GREEN API state, zero failed streak and ongoing RF jobs. No forced recovery or reboot. [Evidence, limits and rollback](evidence/rf-watchdog-20261227.md)

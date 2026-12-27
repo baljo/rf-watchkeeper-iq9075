@@ -1,5 +1,11 @@
 # Operation and service layout
 
+## RF watchdog, 27 December 2026
+
+Reload the dashboard and inspect the RF health panel for the failed-job streak and three latest alerts. Run `journalctl -u rf-watchkeeper-health.service -g watchdog_alert` for this boot, and `python3 rf_health_monitor.py --simulate` in the project for a decision preview without probing. Check the five-minute timer and /api/state. At three failed jobs or a 900-second sample gap, ordinary work can no longer mask recovery. Protect satellite work and investigate unknown owners before intervention. See [policy](watchdog-and-recovery.md).
+
+[Deployment, regression tests and rollback](evidence/rf-watchdog-20261227.md)
+
 ## METEOR scheduling recovery, 27 December 2026
 
 Install planner_watchdog.py alongside meteor_pipeline.py, satellite_planner.py and satellite_schedule.py. Apply the dashboard.html changes preserving local settings. Install both rf-watchkeeper-meteor-watchdog units from deploy/systemd, run `systemctl daemon-reload` and `systemctl enable --now rf-watchkeeper-meteor-watchdog.timer` when acquisition is enabled. Reload existing dashboard tabs. Check `systemctl list-timers --all 'rf-watchkeeper-meteor-*'`, compare data/meteor-auto/plan.json with dispatch-notice.json and /api/meteor/schedule, and inspect the plan, watchdog and dispatch journals. A successful start alone cannot verify the next trigger. Disable a timer explicitly for maintenance or use acquisition suspension, as stopped enabled timers can be recovered.

@@ -102,6 +102,8 @@ def run(force=False, simulate=False, no_reboot=False):
     if no_reboot:
         cfg['allow_reboot']=False
     with h.control_lock():
+        if (h.ROOT/'data/acquisition-suspended.json').exists():
+            return 0
         if not simulate:
             restore_scheduler()
         if not cfg['receivers']['V4MAIN01']['enabled']:
@@ -109,24 +111,35 @@ def run(force=False, simulate=False, no_reboot=False):
         serial='V4MAIN01'
         guard=h.satellite_guard()
         if guard:
-            h.set_state('BUSY',guard)
+            if not simulate:
+                h.set_state('BUSY', 'Satellite reservation: ' + guard)
             return 0
         lead,pass_id=approaching()
         prepass=0<lead<=cfg['prepass_seconds']
         with h.connect() as db:
-            last=db.execute('SELECT completion_time FROM rf_health_jobs WHERE receiver_serial=? AND capture_ok=1 AND boot_id=? ORDER BY completion_time DESC,id DESC LIMIT 1',(serial,h.boot_id())).fetchone()
-            pending=db.execute('SELECT * FROM rf_health_jobs WHERE receiver_serial=? AND completion_time IS NULL ORDER BY id DESC LIMIT 1',(serial,)).fetchone()
+            last, age_seconds, streak, alarm = h.sample_health(db, serial, cfg)
+            pending=db.execute("""SELECT * FROM rf_health_jobs WHERE receiver_serial=? AND boot_id=?
+                AND completion_time IS NULL ORDER BY id DESC LIMIT 1""",(serial,h.boot_id())).fetchone()
             checked=db.execute("SELECT timestamp FROM rf_health_events WHERE action='prepass' AND result='success' AND detail=? ORDER BY id DESC LIMIT 1",(pass_id,)).fetchone() if pass_id else None
-        elapsed=time.time()-h.timestamp(last[0]) if last else float('inf')
+        elapsed=age_seconds if last else float('inf')
         if checked and time.time()-h.timestamp(checked[0])<cfg['prepass_seconds']:
             prepass=False
         overdue=pending and time.time()>pending['deadline']
         if overdue and not simulate:
             h.finish(pending['id'],False,reason='RF job exceeded configured dwell plus 30-second hard deadline')
-        if not force and not prepass and not overdue and elapsed<cfg['green_seconds']:
+        if simulate:
+            logging.info('Simulation only: failures=%d heartbeat=%s alarm=%s prepass=%s overdue=%s',
+                         streak, age_seconds, alarm, prepass, bool(overdue))
+            return 0
+        if alarm:
+            h.set_state('RED', alarm)
+            h.notify('detected', alarm)
+        elif last and not streak and elapsed < cfg['green_seconds']:
+            h.notify('recovered', 'Verified receiver samples resumed')
+        if not alarm and not force and not prepass and not overdue and elapsed<cfg['green_seconds']:
             h.set_state('GREEN','Recent successful sample acquisition')
             return 0
-        if pending and not overdue and not force and not prepass:
+        if pending and not alarm and not overdue and not force and not prepass:
             try:
                 os.kill(pending['pid'],0)
                 h.set_state('BUSY','Known RF job within its configured dwell: '+pending['job_type'])
@@ -138,13 +151,10 @@ def run(force=False, simulate=False, no_reboot=False):
             h.event('prepass','started',pass_id)
         elif elapsed>=cfg['green_seconds']:
             h.event('heartbeat_stale','warning','age='+str(int(elapsed)) if last else 'No receiver heartbeat yet')
-        if simulate:
-            h.event('simulation','no_actions','Would inspect/probe/recover; no processes or services changed')
-            return 0
         was_active=subprocess.run(['systemctl','is-active','--quiet',SCHEDULER],timeout=5).returncode==0
         # Stop an ordinary job only for prepass, a requested test, overdue work,
         # or lack of any sample heartbeat for a full scheduler cycle threshold.
-        if was_active and not (force or prepass or overdue or elapsed>=cfg['green_seconds']):
+        if was_active and not (alarm or force or prepass or overdue or elapsed>=cfg['green_seconds']):
             h.set_state('BUSY','Ordinary RF job within dwell')
             return 0
         reboot=False
@@ -159,23 +169,26 @@ def run(force=False, simulate=False, no_reboot=False):
             clean_stale(serial)
             owners=meteor_recovery.v4_owners(serial)
             if owners:
-                h.set_state('BUSY','Protected owner: '+str(owners))
+                h.set_state('RED' if alarm else 'BUSY','Protected receiver owner, recovery deferred')
                 return 0
             with watchkeeper.device_lock(serial):
                 if h.satellite_guard():
                     return 0
                 if h.probe(serial,'meteor-prepass' if prepass else 'direct-probe'):
+                    h.notify('recovered', 'Direct IQ acquisition verified')
                     h.set_state('GREEN','METEOR readiness verified' if prepass else 'Direct sample probe successful')
                     h.event('recovery','success','Direct probe; receiver usable',serial)
                     if prepass:
                         h.event('prepass','success',pass_id,serial)
                     return 0
+                h.notify('detected', 'Direct sample probe failed, attempting staged recovery')
                 h.event('recovery','stage2','Inspect demonstrably stale V4 owners',serial)
                 if h.satellite_guard():
                     return 0
                 clean_stale(serial)
                 if h.probe(serial):
                     h.event('recovery','success','After stale-owner inspection',serial)
+                    h.notify('recovered', 'Direct IQ acquisition verified')
                     h.set_state('GREEN','Recovered after owner cleanup')
                     return 0
                 # No safe targeted reset facility exists on this EVK. Do not reset hubs.
@@ -188,6 +201,7 @@ def run(force=False, simulate=False, no_reboot=False):
                 else:
                     h.event('usb_recovery','unavailable','No verified V4-only reset mechanism; stage skipped',serial)
                 if h.probe(serial):
+                    h.notify('recovered', 'Direct IQ acquisition verified')
                     h.set_state('GREEN','Recovered at USB recovery stage')
                     h.event('recovery','success','USB recovery stage',serial)
                     return 0
@@ -201,16 +215,18 @@ def run(force=False, simulate=False, no_reboot=False):
             if h.satellite_guard():
                 return 0
             if meteor_recovery.v4_owners(serial):
-                h.set_state('BUSY','Owner appeared during service restart')
+                h.set_state('RED' if alarm else 'BUSY','Owner appeared during service restart')
                 return 0
             with watchkeeper.device_lock(serial):
                 if h.satellite_guard():
                     return 0
                 if h.probe(serial):
+                    h.notify('recovered', 'Direct IQ acquisition verified')
                     h.set_state('GREEN','Recovered after service restart')
                     h.event('recovery','success','Service restart',serial)
                     return 0
             h.set_state('RED','Sample probes failed after staged recovery')
+            h.notify('failed', 'All staged sample probes failed')
             lead,_=approaching()
             if not cfg['allow_reboot'] or lead<cfg['minimum_reboot_lead_seconds'] or h.satellite_guard():
                 h.event('reboot','suppressed','Disabled, satellite protected, or insufficient prepass lead time',serial)
@@ -219,6 +235,7 @@ def run(force=False, simulate=False, no_reboot=False):
                 h.event('reboot','rate_limited','Automatic reboot within last hour',serial)
                 return 0
             h.event('reboot','requested','Persistent hourly guard consumed; failed acquisition across recovery stages',serial)
+            h.notify('reboot', 'Automatic reboot requested after failed sample probes')
             os.sync()
             systemctl('reboot')
             reboot=True
@@ -249,6 +266,7 @@ def main():
         return 0
     except Exception as exc:
         h.event('monitor','failed',str(exc))
+        h.notify('error', 'RF watchdog check failed, inspect the service journal')
         h.set_state('UNKNOWN','Health monitor failed safely: '+str(exc))
         return 1
 

@@ -176,7 +176,8 @@ while True: time.sleep(.05)
         def interrupted(*args):
             stop.set()
             return False
-        with patch.object(job_manager,'dependency_error',return_value=None), \
+        with patch.object(job_manager.atis_pipeline,'satellite_reason',return_value=None), \
+             patch.object(job_manager,'dependency_error',return_value=None), \
              patch.object(job_manager,'execute',side_effect=interrupted):
             result=job_manager.schedule({'device':'V4MAIN01','jobs':[job]},Path(self.tmp.name),stop,publisher,cycles=1)
         self.assertEqual(result,0)
