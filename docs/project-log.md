@@ -439,3 +439,7 @@ Read-only EVK analysis compared seven recordings. The target had five Doppler-ma
 ### 27 December 2026, 18:41 UTC - Bound RF watchdog BUSY deferral
 
 Deployed rf_health.py, rf_health_monitor.py, rf-health-config.json and dashboard.html. Three consecutive completed failures or 900 seconds without samples override ordinary job deferral on the five-minute timer. SQLite and journal transitions drive local dashboard notifications. No external messaging. Temporary replay detected the third failure after 80 s. 20 Python tests and three Node checks passed. The unattended 18:40:38 check succeeded, with GREEN API state, zero failed streak and ongoing RF jobs. No forced recovery or reboot. [Evidence, limits and rollback](evidence/rf-watchdog-20261227.md)
+
+### 27 December 2026, 18:43 UTC - Review of 12 December M2-3 imagery
+
+The 2,248-line channel contained 1,416 blank rows. Independent frame-counter checks showed 31.1% coverage between first and last received frames versus 83.1% on 24 December. Identical repeat outputs confirm that the gaps persisted. [Measurements and method](evidence/m23-coverage-20261212.md). Documentation only. Existing protection and all recordings preserved.
