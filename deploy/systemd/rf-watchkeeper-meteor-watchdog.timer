@@ -1,0 +1,11 @@
+[Unit]
+Description=Check METEOR scheduling every ten minutes
+ConditionPathExists=!/root/rf-watchkeeper/data/acquisition-suspended.json
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=10min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

@@ -178,7 +178,8 @@ def record_paths(p):
     return iq, iq.with_suffix('.json')
 
 
-def predict(c):
+def predict(c, warnings=None):
+    warnings = [] if warnings is None else warnings
     sys.path.insert(0, str(ROOT))
     import satellite_planner as planner
     ts = planner.load.timescale(builtin=True)
@@ -186,16 +187,25 @@ def predict(c):
     start = now()
     end = start + timedelta(hours=c['hours'])
     rows = []
-    for short, tle, source in planner.load_satellites():
+    usable = 0
+    for short, tle, source in planner.load_satellites(warnings):
         sat = planner.EarthSatellite(tle['line1'], tle['line2'], tle['name'], ts)
         epoch = sat.epoch.utc_datetime()
-        if max(abs((point - epoch).total_seconds()) for point in (start, end)) > c['max_tle_age_days'] * 86400:
-            raise RuntimeError(short + ': stale TLE; no new plan committed')
+        limit = timedelta(days=c['max_tle_age_days'])
+        expires = epoch + limit
+        if abs(start - epoch) > limit or expires <= start:
+            warnings.append(f'{short}: stale TLE from {epoch.isoformat()}, excluded')
+            continue
+        if expires < end:
+            warnings.append(f'{short}: TLE coverage ends {expires.isoformat()}')
+        usable += 1
         if sat.model.satnum != planner.SATELLITES[short]['norad']:
             raise RuntimeError(short + ': wrong NORAD ID in TLE')
         # Extend the search to include LOS for passes rising at the window edge.
         for row in planner.predict_passes(sat, observer, ts, start, c['hours'] + 1, c['horizon_deg'], c['min_peak_deg']):
             if not start <= row['aos'] < end:
+                continue
+            if row['los'] + timedelta(seconds=c['post_margin']) > expires:
                 continue
             south = 0
             point = row['aos']
@@ -214,6 +224,8 @@ def predict(c):
                      trigger=(record_start - timedelta(seconds=c['preflight_seconds'] + c['dispatch_lead_seconds'])).isoformat(),
                      **{k: c[k] for k in ('frequency', 'sample_rate', 'gain', 'device', 'pre_margin', 'post_margin', 'preflight_seconds')})
             rows.append(p)
+    if not usable:
+        raise RuntimeError('No usable TLE, preserving plan. ' + ' / '.join(warnings))
     return rows
 
 
@@ -274,7 +286,8 @@ def plan(c, dry):
             if dt(p['start']) >= now() - timedelta(days=2):
                 attempted[p['id']] = dict(p, status='attempted')
         manual = reservations()
-        predictions = predict(c)
+        warnings = []
+        predictions = predict(c, warnings)
         prior = {p['id']: p for p in old if p['status'] == 'planned'}
         for p in predictions:
             if p['id'] in prior:
@@ -282,7 +295,7 @@ def plan(c, dry):
                     p[key] = prior[p['id']][key]
         chosen, rejected = select(predictions, c, manual, list(attempted.values()))
         result = dict(generated_at=now().isoformat(), enabled=c['enabled'], passes=chosen,
-                      rejected=rejected, manual_reservations=manual, dry_run=dry)
+                      warnings=warnings, rejected=rejected, manual_reservations=manual, dry_run=dry)
         if not dry:
             # In-flight claims remain visible to the capture service.
             result['passes'] += [p for p in old if p['status'] == 'claimed']
@@ -330,7 +343,7 @@ def dispatch(c):
     synchronized()
     with lock('schedule'):
         data = plans()
-        if not data['generated_at'] or now() - dt(data['generated_at']) > timedelta(hours=8):
+        if not data['generated_at'] or not timedelta(0) <= now() - dt(data['generated_at']) <= timedelta(hours=8):
             raise RuntimeError('Plan missing or stale')
         if active(CAPTURE_SERVICE):
             return

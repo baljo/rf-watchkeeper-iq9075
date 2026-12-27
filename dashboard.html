@@ -171,6 +171,7 @@ Course and heading are shown only when present in the received AIS messages.
 </section>
 </section><section id="panel-satellites" role="tabpanel" aria-labelledby="tab-satellites" tabindex="0" hidden><h2>Scheduled satellite passes</h2><section class="card">
 <p id="schedule-status" role="status">Loading scheduled passes…</p>
+<p id="planner-health" role="alert" hidden style="background:#fff4d6;color:#713d00;border-left:5px solid #aa5700;padding:10px 14px;font-weight:700"></p>
 <p id="schedule-meta" class="meta"></p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Scheduled satellite passes"><table class="pass-schedule">
 <caption>Times in Europe/Helsinki · Az = compass direction / azimuth · El = elevation. The next scheduled pass is highlighted.</caption>
@@ -1772,7 +1773,29 @@ function passDirection(value){
  const angle=((value%360)+360)%360,directions=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
  return directions[Math.floor((angle+11.25)/22.5)%16]+' / '+Math.round(angle)%360+'°';
 }
+function plannerHealth(data){
+ const age=(Date.parse(data.checked_at)-Date.parse(data.generated_at))/60000;
+ const elapsed=Math.floor(age/60)+' h '+Math.floor(age%60)+' min';
+ if(data.planner_state==='paused')return 'Automatic planning paused';
+ if(!Number.isFinite(age)||age<0||data.planner_state==='missing')return 'Planner unavailable - check the saved plan and clock';
+ if(age>480||data.planner_state==='stale')return 'STALE PLANNER - last update '+elapsed+' ago. Automatic dispatch blocked.';
+ if(data.dispatcher_active===false)return 'Dispatcher timer inactive - automatic captures paused';
+ if(age>=120)return 'Planner overdue - last update '+elapsed+' ago. Check planning service.';
+ if(data.warnings?.length)return 'Limited coverage - '+data.warnings.join(' / ');
+ return '';
+}
+function showPlannerHealth(message){
+ const tab=el('tab-satellites');
+ const label=message.startsWith('STALE')?'STALE':message.startsWith('Limited')?'limited':message.startsWith('Automatic planning paused')?'paused':message?'check planner':'';
+ tab.textContent=label?'Satellites - '+label:'Satellites';
+ tab.title=message;
+ const box=el('planner-health');
+ box.hidden=!message;box.textContent=message;
+ box.style.background=message.startsWith('STALE')?'#ffe4e1':'#fff4d6';
+ box.style.color=message.startsWith('STALE')?'#861c13':'#713d00';
+}
 function renderSchedule(data){
+ showPlannerHealth(plannerHealth(data));
  const body=el('schedule-rows');body.replaceChildren();
  const rows=data.passes||[],next=rows.find(p=>p.schedule_status==='Scheduled');
  for(const pass of rows){
@@ -1788,13 +1811,13 @@ function renderSchedule(data){
  if(!rows.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=9;cell.textContent='No upcoming scheduled captures.';row.append(cell);body.append(row);}
  put('schedule-status',rows.length+' upcoming pass'+(rows.length===1?'':'es')+' · checked '+passTime(data.checked_at,true));
  put('schedule-meta','Observer '+data.observer.latitude.toFixed(5)+'°, '+data.observer.longitude.toFixed(5)+'° · managed recording horizon '+data.horizon_deg+'° · planner updated '+passTime(data.generated_at,true));
- put('schedule-warning',(data.warnings||[]).join(' · '));
+ put('schedule-warning',plannerHealth(data).startsWith('Limited')?'':(data.warnings||[]).join(' · '));
 }
 async function loadSchedule(){
  if(scheduleBusy)return;scheduleBusy=true;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
  try{const response=await fetch('/api/meteor/schedule',{cache:'no-store',signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.error||'Schedule unavailable');renderSchedule(data);}
- catch(error){put('schedule-status','Schedule unavailable. Any displayed passes are cached; retrying…');}
+ catch(error){showPlannerHealth('Cannot verify planner freshness');put('schedule-status','Schedule unavailable. Any displayed passes are cached; retrying…');}
  finally{clearTimeout(timer);scheduleBusy=false;}
 }
 loadSchedule();setInterval(loadSchedule,30000);

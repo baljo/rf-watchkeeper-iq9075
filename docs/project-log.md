@@ -417,3 +417,7 @@ Thomas explicitly approved publishing the dashboard performance fix and reaffirm
 ### 13 December 2026, 15:41 EET — deployment guard revision
 
 The first installation stopped at a dashboard.html mismatch before any writes or restart. The revised helper preserves unrelated lines, requires unique history edits and checks the store and retention functions if their files differ. dashboard.py still needs the baseline or target version. A conflict stops installation. Backup and service rollback remain in place. No live deployment confirmed.
+
+### 27 December 2026, 15:04 UTC - METEOR planner recovery
+
+An expired M2-4 forecast blocked both satellites. Five saved reservations expired and replay suggests 11 opportunities in total. Updated satellite_planner.py, meteor_pipeline.py, satellite_schedule.py and dashboard.html. Added planner_watchdog.py and systemd service/timer with a two-hour warning and two extra recovery requests per rolling hour. Retained the three-day TLE limit and eight-hour dispatch cutoff. Live automatic recovery saved six M2-3 reservations and dispatch acknowledged the first. 102 Python tests and two JS suites passed. M2-4 data, actual capture, later hourly refresh and reboot remain outstanding. [Evidence, workflow checks and rollback](evidence/planner-20261227.md)

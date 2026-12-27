@@ -1,5 +1,12 @@
 # METEOR current behavior
 
+## METEOR scheduling recovery, 27 December 2026
+
+Each satellite can contribute independently within the 36-hour horizon. Keep the three-day TLE limit through recording stop. Never extend it to fill a queue. When no object qualifies, planning fails without replacing the last plan. Dispatch blocks after eight hours. The dashboard warns after two hours, shows excluded objects and marks blocked managed passes paused. The planner retries excluded objects on normal hourly runs. The December deployment leaves all retention and SDR settings unchanged.
+
+[Incident, verification and rollback](evidence/planner-20261227.md)
+
+
 ## Automatic deletion enabled — 14 October 2026
 
 Both deployed gates are **true** (`cleanup_enabled`, `retention.automatic_deletion_validated`). Existing cleanup timer enabled/active: daily 02:00 UTC plus every 15 minutes. Controlled maintenance deleted exactly 25 eligible no-signal `.cu8` raws / 10,417,864,704 bytes; 24 raws / 15,415,640,064 bytes remained at 17:37 UTC. Metadata, images and history retained. Minimum grace remains 24 h no-signal / 48 h partial; useful/reference/regression/imported captures protected; failures/errors/incomplete/partial evidence REVIEW. Zero-byte failures also require REVIEW. Earlier-attempt partial/error evidence is now checked. Disk pressure cannot override protection. The same policy applies to existing pre-capture low-disk cleanup.

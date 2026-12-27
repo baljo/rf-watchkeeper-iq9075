@@ -1,5 +1,12 @@
 # RF health watchdog and recovery
 
+## METEOR scheduling recovery, 27 December 2026
+
+planner_watchdog.py uses a separate ten-minute timer and a two-hour overdue threshold. At most two additional recovery batches per rolling hour are persisted in data/meteor-auto/planner-retries.json before systemctl starts. Hourly planning continues independently. Recovery skips suspended or disabled acquisition, unsynchronised time, active capture and schedule lock contention. It can start inactive enabled plan and dispatch timers and request planning when overdue. It never resets a receiver, reboots or starts capture directly. An empty fresh plan is valid. Invalid JSON needs inspection if planning cannot safely read existing claims.
+
+[Incident, verification and rollback](evidence/planner-20261227.md)
+
+
 Detailed implementation: [RF_HEALTH.md](legacy/rf-health.md); dated evidence: [reliability](reliability.md). The watchdog detects silent receiver/pipeline failure using **real sample activity**, independently of decoded AIS, speech or images.
 
 AIS reports native sample-processing evidence; audio reports PCM, ATIS/Tower recorded PCM, METEOR IQ/preflight bytes and exit status. Intentional satellite cancellation is separate from RF failure. V4MAIN01 is enabled/required; disabled 43300001 displays DISABLED.

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check METEOR plan freshness and repair scheduling
+ConditionPathExists=!/root/rf-watchkeeper/data/acquisition-suspended.json
+After=time-sync.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/rf-watchkeeper
+ExecStart=/root/rf-watchkeeper/.satellite-venv/bin/python /root/rf-watchkeeper/planner_watchdog.py
+TimeoutStartSec=45
+UMask=0077

@@ -1,5 +1,12 @@
 # Operation and service layout
 
+## METEOR scheduling recovery, 27 December 2026
+
+Install planner_watchdog.py alongside meteor_pipeline.py, satellite_planner.py and satellite_schedule.py. Apply the dashboard.html changes preserving local settings. Install both rf-watchkeeper-meteor-watchdog units from deploy/systemd, run `systemctl daemon-reload` and `systemctl enable --now rf-watchkeeper-meteor-watchdog.timer` when acquisition is enabled. Reload existing dashboard tabs. Check `systemctl list-timers --all 'rf-watchkeeper-meteor-*'`, compare data/meteor-auto/plan.json with dispatch-notice.json and /api/meteor/schedule, and inspect the plan, watchdog and dispatch journals. A successful start alone cannot verify the next trigger. Disable a timer explicitly for maintenance or use acquisition suspension, as stopped enabled timers can be recovered.
+
+[Incident, verification and rollback](evidence/planner-20261227.md)
+
+
 ## Tower/ATIS retention and Rally suspension — 14 October 2026
 
 Ordinary Tower audio now expires after **14 days**, ATIS after **7 days**, from the original UTC recording ID. Review queues and terminal processing failures do not prevent expiry; permanent pins/references and genuine running jobs remain protected. Metadata/databases and ASR outputs remain. The daily `rf-watchkeeper-audio-retention.timer` runs at 02:30 UTC and stays operational when acquisition is suspended. This supersedes older 30-day Tower and unbounded ATIS statements below; satellite cleanup policy remains unchanged.

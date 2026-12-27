@@ -1,5 +1,6 @@
 # Predict and filter METEOR-M N2-3/N2-4 passes using separate recording-horizon and peak-elevation thresholds; 2026-09-28 20:25 EEST, Thomas Vikström.
 import argparse
+import sys
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -50,38 +51,59 @@ def fetch_tle(name, norad):
     }
 
 
-def load_satellites():
+def validated_epoch(tle, norad, ts):
+    for number, line in enumerate((tle['line1'], tle['line2']), 1):
+        if len(line) != 69 or not line.startswith(f'{number} {norad}'):
+            raise ValueError('wrong NORAD ID or TLE length')
+        checksum = sum(int(ch) if ch.isdigit() else int(ch == '-') for ch in line[:68])
+        if checksum % 10 != int(line[68]):
+            raise ValueError('invalid TLE checksum')
+    sat = EarthSatellite(tle['line1'], tle['line2'], tle['name'], ts)
+    epoch = sat.epoch.utc_datetime()
+    if sat.model.satnum != norad or sat.at(ts.from_datetime(epoch)).message:
+        raise ValueError('invalid orbit')
+    return epoch
+
+
+def load_satellites(warnings=None):
+    """Keep the newest verified elements per object, even on HTTP success."""
+    import tempfile
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-
-    cache = {}
-    if CACHE_FILE.exists():
-        try:
-            cache = json.loads(CACHE_FILE.read_text())
-        except Exception:
+    try:
+        cache = json.loads(CACHE_FILE.read_text())
+        if not isinstance(cache, dict):
             cache = {}
-
-    updated_cache = dict(cache)
+    except (OSError, ValueError):
+        cache = {}
+    updated = dict(cache)
     results = []
-
-    for short_name, info in SATELLITES.items():
-        try:
-            tle = fetch_tle(info["name"], info["norad"])
-            updated_cache[short_name] = tle
-            source = "CelesTrak"
-
-        except Exception as exc:
-            if short_name not in cache:
-                raise RuntimeError(
-                    f"Could not fetch TLE for {info['name']} and no cached TLE exists: {exc}"
-                ) from exc
-
-            tle = cache[short_name]
-            source = "CACHE"
-            print(f"WARNING: {info['name']}: using cached TLE ({exc})")
-
-        results.append((short_name, tle, source))
-
-    CACHE_FILE.write_text(json.dumps(updated_cache, indent=2) + "\n")
+    ts = load.timescale(builtin=True)
+    for short, info in SATELLITES.items():
+        candidates = []
+        for source in ('CelesTrak', 'CACHE'):
+            try:
+                tle = fetch_tle(info['name'], info['norad']) if source == 'CelesTrak' else cache[short]
+                epoch = validated_epoch(tle, info['norad'], ts)
+                if epoch > datetime.now(timezone.utc) + timedelta(days=1):
+                    raise ValueError('implausible TLE epoch')
+                candidates.append((epoch, tle, source))
+            except Exception as exc:
+                if source == 'CelesTrak':
+                    print(f"{short}: TLE retrieval/validation failed ({type(exc).__name__})", file=sys.stderr)
+        if not candidates:
+            if warnings is None:
+                raise RuntimeError(short + ': no verified orbital elements')
+            warnings.append(short + ': no verified orbital elements')
+            continue
+        _, tle, source = max(candidates, key=lambda x: x[0])
+        if source == 'CACHE' and warnings is not None:
+            warnings.append(short + ': using verified cached elements')
+        updated[short] = tle
+        results.append((short, tle, source))
+    if results and updated != cache:
+        with tempfile.NamedTemporaryFile(mode='w', dir=CACHE_FILE.parent, delete=False) as tmp:
+            json.dump(updated, tmp, indent=2)
+        Path(tmp.name).replace(CACHE_FILE)
     return results
 
 

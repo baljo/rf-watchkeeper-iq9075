@@ -1,5 +1,12 @@
 # Architecture and data flow
 
+## METEOR scheduling recovery, 27 December 2026
+
+The hourly planner chooses the newest validated TLE independently per satellite and limits reservations through recording stop to the configured age bound. A ten-minute systemd watchdog monitors plan age independently of receiver activity. The dispatcher polls the persistent plan every 30 seconds. The satellite tab and schedule show loss of coverage even while dashboard requests succeed.
+
+[Incident, verification and rollback](evidence/planner-20261227.md)
+
+
 ## Archived offline data — 2 December 2026
 
 A one-time approved archive moved the retained copies of 45 older useful IQ raws and 13 offline bakeoff assets to the user-selected PC archive, after complete checksum/restoration checks; only the listed originals were unlinked on EVK. Capture metadata, decoder products/history, explicit references and production Small models remain on EVK. Production/shadow still read bakeoff inputs.json; that dependency remains present. Live capture/retention policy is unchanged. Offline Medium/Turbo/GGML replay now requires restoring the archived assets to their original paths; the PC archive is not used by ongoing capture/services. [Executed manifest, verification and rollback](evidence/storage-audit-20261202/execution.md).

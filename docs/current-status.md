@@ -1,5 +1,12 @@
 # Current project status — 10 October 2026
 
+## METEOR scheduling recovery, 27 December 2026
+
+Automatic scheduling recovered with six M2-3 reservations. M2-4 remains excluded pending fresh orbital elements. The watchdog detected the real stale plan and the dispatcher acknowledged the next trigger. Actual post-repair RF capture and reboot persistence remain unverified.
+
+[Incident, verification and rollback](evidence/planner-20261227.md)
+
+
 ## Verified one-time archive and cleanup — 2 December 2026
 
 After explicit user approval, 45 older useful satellite raws and 13 offline bakeoff assets were archived to the approved PC, fully checksum/restore verified, then removed from the EVK: **31.50 GiB** allocated recovery. This is a one-time archival exception; automatic protection/retention remains unchanged. September originals, explicit references, pins, images/history, Small models and runtime inputs remain preserved. [Executed file list, validation, private-receipt locations and archive rollback](evidence/storage-audit-20261202/execution.md). Do not remove the remaining bakeoff inputs.json or production/shadow trees. The initial storage-audit proposal is historical, not a second pending cleanup.

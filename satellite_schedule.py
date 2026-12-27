@@ -82,13 +82,20 @@ def snapshot():
         plan = json.loads((ROOT / 'data/meteor-auto/plan.json').read_text())
     except (OSError, ValueError):
         warnings.append('Managed plan unavailable')
+    from planner_watchdog import planner_state
+    health = planner_state(plan, stamp)
+    if not isinstance(plan, dict) or not isinstance(plan.get('passes'), list):
+        plan = {}
+    warnings.extend(plan.get('warnings', []))
+    if (ROOT / 'data/acquisition-suspended.json').exists() or not config['enabled']:
+        health = 'paused'
     dispatcher = command('show', 'rf-watchkeeper-meteor-dispatch.timer', '-p', 'ActiveState', '--value') == 'active'
     for p in plan.get('passes', []):
         if p.get('status') not in ('planned', 'claimed') or dt(p['record_stop']) <= stamp:
             continue
         row = dict(p, source='Managed planner')
         row['schedule_status'] = ('Claimed' if p['status']=='claimed' else
-                                  'Paused' if not plan.get('enabled') or not dispatcher else
+                                  'Paused' if not plan.get('enabled') or not dispatcher or health in ('stale', 'missing', 'paused') else
                                   'Overdue' if dt(p['trigger']) < stamp-timedelta(seconds=config['max_lateness_seconds']) else 'Scheduled')
         rows.append(row)
     try:
@@ -117,7 +124,7 @@ def snapshot():
     return dict(passes=sorted(rows,key=lambda p:dt(p['start'])), generated_at=plan.get('generated_at'),
                 checked_at=stamp.isoformat(), timezone='Europe/Helsinki', horizon_deg=config['horizon_deg'],
                 observer={k:config[k] for k in ('latitude','longitude','observer_elevation_m')},
-                warnings=warnings)
+                warnings=warnings, planner_state=health, dispatcher_active=dispatcher)
 
 
 if __name__ == '__main__':
