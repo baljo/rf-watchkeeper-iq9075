@@ -1,5 +1,11 @@
 # Current project status — 10 October 2026
 
+## METEOR orbital coverage, 28 December 2026
+
+At 07:45 UTC the active plan and dashboard agreed on one claimed M2-3 recording and seven future reservations, including three M2-4. Public feeds still showed the December 23 epoch. Only the reviewed M2-4 pair is eligible for degraded scheduling through December 29 at 04:35:17 UTC. Future reception remains unverified.
+
+[Measurements, verification and rollback](evidence/meteor-tle-20261228.md)
+
 ## RF watchdog, 27 December 2026
 
 The EVK now checks three consecutive failed jobs and a 900-second sample limit even during an ordinary job. The dashboard and service journal report failures and recoveries. No external notification destination. The earlier METEOR scheduling repair survived an automatic reboot and the 27 December pass recorded IQ but yielded no imagery. [IQ investigation](evidence/m23-iq-20261227.md).

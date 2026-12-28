@@ -1,5 +1,11 @@
 # METEOR current behavior
 
+## METEOR orbital coverage, 28 December 2026
+
+Keep the ordinary limit of 72 hours through recording stop. The reviewed December 23 M2-4 pair has a one-off six-day ceiling after historical timing comparisons and recent reception evidence. Its warning remains visible. Replacement elements receive the normal limit. No automatic renewal. Rank eligible passes by south-sector seconds, then peak elevation, then earlier rise. Enforce four attempts per Helsinki day across both objects and at least 60 seconds between recording stop and the next trigger.
+
+[Measurements, verification and rollback](evidence/meteor-tle-20261228.md)
+
 ## METEOR scheduling recovery, 27 December 2026
 
 Each satellite can contribute independently within the 36-hour horizon. Keep the three-day TLE limit through recording stop. Never extend it to fill a queue. When no object qualifies, planning fails without replacing the last plan. Dispatch blocks after eight hours. The dashboard warns after two hours, shows excluded objects and marks blocked managed passes paused. The planner retries excluded objects on normal hourly runs. The December deployment leaves all retention and SDR settings unchanged.

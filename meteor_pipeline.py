@@ -168,7 +168,9 @@ def satellite_busy():
 
 
 def overlap(p, r):
-    return dt(p['trigger']) < dt(r['stop']) and dt(p['record_stop']) + timedelta(seconds=60) > dt(r['start'])
+    # Selection is score-ordered, so enforce turnaround in either time order.
+    gap = timedelta(seconds=60)
+    return dt(p['trigger']) < dt(r['stop']) + gap and dt(p['record_stop']) + gap > dt(r['start'])
 
 
 def record_paths(p):
@@ -176,6 +178,14 @@ def record_paths(p):
     stem = '{}_{}_{}'.format(p['satellite'], stamp, p['frequency'])
     iq = ROOT / 'recordings/satellite' / (stem + '.cu8')
     return iq, iq.with_suffix('.json')
+
+
+def reviewed_tle(short, tle, c):
+    """Only a specifically reviewed pair can receive bounded extra coverage."""
+    digest = hashlib.sha256((tle['line1'] + '\n' + tle['line2']).encode('ascii')).hexdigest()
+    return (short == 'M2-4' and c['max_tle_age_days'] == 3
+            and min(c['pre_margin'], c['post_margin']) >= 90
+            and digest == c.get('reviewed_m24_sha256'))
 
 
 def predict(c, warnings=None):
@@ -188,15 +198,19 @@ def predict(c, warnings=None):
     end = start + timedelta(hours=c['hours'])
     rows = []
     usable = 0
-    for short, tle, source in planner.load_satellites(warnings):
+    limit = timedelta(days=c['max_tle_age_days'])
+    for short, tle, source in planner.load_satellites(warnings, coverage_end=end, max_age=limit):
         sat = planner.EarthSatellite(tle['line1'], tle['line2'], tle['name'], ts)
         epoch = sat.epoch.utc_datetime()
-        limit = timedelta(days=c['max_tle_age_days'])
         expires = epoch + limit
-        if abs(start - epoch) > limit or expires <= start:
+        if expires < end and reviewed_tle(short, tle, c) and start < epoch + timedelta(days=6):
+            expires = epoch + timedelta(days=6)
+            warnings.append(f'{short}: degraded prediction, reviewed TLE {epoch.isoformat()} '
+                            f'valid for recording only through {expires.isoformat()}')
+        if epoch - start > limit or expires <= start:
             warnings.append(f'{short}: stale TLE from {epoch.isoformat()}, excluded')
             continue
-        if expires < end:
+        if expires < end and expires == epoch + limit:
             warnings.append(f'{short}: TLE coverage ends {expires.isoformat()}')
         usable += 1
         if sat.model.satnum != planner.SATELLITES[short]['norad']:
@@ -219,6 +233,7 @@ def predict(c, warnings=None):
                      satellite=short, start=row['aos'].isoformat(), stop=row['los'].isoformat(),
                      peak=row['tca'].isoformat(), peak_deg=row['max_elevation'], peak_azimuth=row['tca_az'],
                      south_seconds=south, tle_epoch=epoch.isoformat(), tle_source=source,
+                     tle_degraded=row['los'] + timedelta(seconds=c['post_margin']) > epoch + limit,
                      record_start=record_start.isoformat(),
                      record_stop=(row['los'] + timedelta(seconds=c['post_margin'])).isoformat(),
                      trigger=(record_start - timedelta(seconds=c['preflight_seconds'] + c['dispatch_lead_seconds'])).isoformat(),

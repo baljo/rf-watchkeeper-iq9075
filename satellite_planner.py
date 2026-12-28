@@ -29,7 +29,7 @@ LOCAL_TZ = ZoneInfo("Europe/Helsinki")
 def fetch_tle(name, norad):
     response = requests.get(
         TLE_URL.format(norad=norad),
-        timeout=15,
+        timeout=(4, 8),
         headers={"User-Agent": "RF-Watchkeeper/1.0"},
     )
     response.raise_for_status()
@@ -37,13 +37,14 @@ def fetch_tle(name, norad):
     lines = [line.strip() for line in response.text.splitlines() if line.strip()]
 
     if len(lines) < 3:
-        raise RuntimeError(f"Unexpected TLE response for {name}: {response.text!r}")
+        raise RuntimeError(f"Unexpected TLE response for {name}")
 
     if not lines[1].startswith("1 ") or not lines[2].startswith("2 "):
         raise RuntimeError(f"Invalid TLE received for {name}")
 
     return {
         "name": lines[0],
+        "provider": "CelesTrak",
         "norad": norad,
         "line1": lines[1],
         "line2": lines[2],
@@ -51,7 +52,22 @@ def fetch_tle(name, norad):
     }
 
 
+def fetch_satnogs(name, norad):
+    response = requests.get("https://db.satnogs.org/api/tle/",
+                            params={"norad_cat_id": norad}, timeout=(4, 8),
+                            headers={"User-Agent": "RF-Watchkeeper/1.0"})
+    response.raise_for_status()
+    row, = response.json()
+    if row["norad_cat_id"] != norad:
+        raise ValueError("SatNOGS catalog mismatch")
+    return dict(name=name, norad=norad, line1=row["tle1"], line2=row["tle2"],
+                provider="SatNOGS", upstream=row.get("tle_source"),
+                fetched_utc=datetime.now(timezone.utc).isoformat())
+
+
 def validated_epoch(tle, norad, ts):
+    if tle.get('norad', norad) != norad:
+        raise ValueError('catalog mismatch')
     for number, line in enumerate((tle['line1'], tle['line2']), 1):
         if len(line) != 69 or not line.startswith(f'{number} {norad}'):
             raise ValueError('wrong NORAD ID or TLE length')
@@ -65,7 +81,7 @@ def validated_epoch(tle, norad, ts):
     return epoch
 
 
-def load_satellites(warnings=None):
+def load_satellites(warnings=None, *, coverage_end=None, max_age=timedelta(days=3)):
     """Keep the newest verified elements per object, even on HTTP success."""
     import tempfile
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -80,16 +96,23 @@ def load_satellites(warnings=None):
     ts = load.timescale(builtin=True)
     for short, info in SATELLITES.items():
         candidates = []
-        for source in ('CelesTrak', 'CACHE'):
+        for source, fetch in (('CelesTrak', fetch_tle), ('CACHE', None), ('SatNOGS', fetch_satnogs)):
+            if source == 'SatNOGS' and any(
+                origin == 'CelesTrak' and epoch + max_age >= (coverage_end or datetime.now(timezone.utc))
+                for epoch, _, origin in candidates
+            ):
+                break
             try:
-                tle = fetch_tle(info['name'], info['norad']) if source == 'CelesTrak' else cache[short]
+                tle = fetch(info['name'], info['norad']) if fetch else cache[short]
                 epoch = validated_epoch(tle, info['norad'], ts)
                 if epoch > datetime.now(timezone.utc) + timedelta(days=1):
                     raise ValueError('implausible TLE epoch')
                 candidates.append((epoch, tle, source))
+                if fetch:
+                    print(f"{short}: {source} epoch {epoch.isoformat()}", file=sys.stderr)
             except Exception as exc:
-                if source == 'CelesTrak':
-                    print(f"{short}: TLE retrieval/validation failed ({type(exc).__name__})", file=sys.stderr)
+                if fetch:
+                    print(f"{short}: {source} retrieval/validation failed ({type(exc).__name__})", file=sys.stderr)
         if not candidates:
             if warnings is None:
                 raise RuntimeError(short + ': no verified orbital elements')

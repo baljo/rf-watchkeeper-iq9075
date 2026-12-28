@@ -1,5 +1,11 @@
 # Operation and service layout
 
+## METEOR orbital coverage, 28 December 2026
+
+Inspect `journalctl -u rf-watchkeeper-meteor-plan`, `data/meteor_tles.json`, `data/meteor-auto/plan.json` and `/api/meteor/schedule`. Compare epochs and recording stops, independent of fetch time. SatNOGS requires outbound HTTPS to db.satnogs.org. No credentials. Check the upstream field on SatNOGS cache entries. While recording, dispatch leaves its previous notice in place. After capture, check the next dispatch tick. Removing the optional `reviewed_m24_sha256` from meteor-config.json and replanning restores strict policy. Never automatically repin an old orbit. Leave the key absent on new installations.
+
+[Measurements, verification and rollback](evidence/meteor-tle-20261228.md)
+
 ## RF watchdog, 27 December 2026
 
 Reload the dashboard and inspect the RF health panel for the failed-job streak and three latest alerts. Run `journalctl -u rf-watchkeeper-health.service -g watchdog_alert` for this boot, and `python3 rf_health_monitor.py --simulate` in the project for a decision preview without probing. Check the five-minute timer and /api/state. At three failed jobs or a 900-second sample gap, ordinary work can no longer mask recovery. Protect satellite work and investigate unknown owners before intervention. See [policy](watchdog-and-recovery.md).

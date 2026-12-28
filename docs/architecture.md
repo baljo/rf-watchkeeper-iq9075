@@ -1,5 +1,11 @@
 # Architecture and data flow
 
+## METEOR orbital coverage, 28 December 2026
+
+The hourly planner checks CelesTrak by catalog number, the validated cache and, if the primary fails validation or cannot cover the forecast, SatNOGS DB. The latter has a separate delivery path but can share the same catalog origin. Newest validated epoch wins per object. A local fingerprint can authorize bounded degraded M2-4 predictions. The read-only schedule helper checks that fingerprint and plan epoch before displaying degraded directions. Turnaround protection now works in either scoring order.
+
+[Measurements, verification and rollback](evidence/meteor-tle-20261228.md)
+
 ## RF watchdog, 27 December 2026
 
 The health monitor and dashboard snapshot use the same boot-scoped sample query. The five-minute monitor can interrupt ordinary scheduling for a guarded probe after three failed jobs or 900 seconds without samples. Transitions persist in the existing SQLite events table and appear in the systemd journal. Dashboard snapshot workers read these events for a global banner and the receiver panel. No schema or timer change.

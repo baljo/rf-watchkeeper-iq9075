@@ -443,3 +443,7 @@ Deployed rf_health.py, rf_health_monitor.py, rf-health-config.json and dashboard
 ### 27 December 2026, 18:43 UTC - Review of 12 December M2-3 imagery
 
 The 2,248-line channel contained 1,416 blank rows. Independent frame-counter checks showed 31.1% coverage between first and last received frames versus 83.1% on 24 December. Identical repeat outputs confirm that the gaps persisted. [Measurements and method](evidence/m23-coverage-20261212.md). Documentation only. Existing protection and all recordings preserved.
+
+### 28 December 2026, 07:43–07:45 UTC — METEOR M2-4 scheduling
+
+CelesTrak and the Space-Track feed via SatNOGS still returned December 23 elements. Deployed satellite_planner.py fallback, meteor_pipeline.py reviewed-pair checks and symmetric SDR turnaround, satellite_schedule.py directions and one private config key. Kept the standard three-day policy. The reviewed pair expires December 29 at 04:35:17 UTC. EVK tests passed (106), plus two Node checks. Plan and API confirmed both satellites while the M2-3 capture continued. No RF service restart. Future capture, fresh upstream recovery and reboot remain unverified. [Measurements, verification and rollback](evidence/meteor-tle-20261228.md)
