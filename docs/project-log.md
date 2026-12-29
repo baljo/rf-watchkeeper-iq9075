@@ -451,3 +451,7 @@ CelesTrak and the Space-Track feed via SatNOGS still returned December 23 elemen
 ### 29 December 2026, 07:13–07:19 UTC — Uncapped METEOR scheduling and M2-4 reception
 
 Removed the inherited daily cap by user request. Deployed meteor_evidence.py, meteor_pipeline.py, satellite_schedule.py and the m24_evidence_enabled setting. Replaced the expired one-off exception with recent two-station reception checks, earlier-orbit comparison and bounded coverage. The API and plan agreed on one active claim and nine upcoming passes, including five M2-4. The restored M2-3 pass started automatically. EVK suite passed 109 tests and two local Node checks passed. Three prior M2-4 captures yielded no synchronized frames even after isolated frequency correction. Weak intermittent signal is likely. RF cause, upcoming degraded captures and reboot remain unverified. [Evidence, reproduction and rollback](evidence/meteor-policy-20261229.md)
+
+### Dashboard memory and polling, 29 December 2026, 19:34 UTC
+
+After a dashboard OOM, updated dashboard.py, dashboard.html, atis_validation.py, atis_view.py and audio_workflow.py. Added regression coverage, bounded concurrent polls and avoided full historical parsing and unnecessary audio scans. Two dashboard-only restarts took place between passes at 19:31 and 19:34 UTC. The scheduler stayed active. Two legacy Tower label checks also fail on the original code. No receiver, scoring, retention or schedule changes. [Measurements, checks and rollback](evidence/dashboard-memory-20261229.md)

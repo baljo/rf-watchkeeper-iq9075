@@ -3,6 +3,7 @@
 import copy
 from datetime import datetime, timezone
 import hashlib
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -64,11 +65,26 @@ class AudioWorkflow:
                 self.catalog_checked = time.monotonic()
             return copy.deepcopy(self.catalog_cache)
 
+    @staticmethod
+    def _ordered_wavs(base):
+        # Same component ordering as sorted(Path.glob), without walking later trees.
+        try:
+            entries = sorted(base.iterdir(), key=lambda p: p.name)
+        except OSError:
+            return
+        for path in entries:
+            if path.name.endswith(".wav"):
+                yield path
+            if not path.is_symlink() and path.is_dir():
+                yield from AudioWorkflow._ordered_wavs(path)
+
     def _scan_catalog(self):
         result = {}
         for folder in ("asr_native", "aviation-fixtures", "recordings"):
             base = self.root / folder
-            for path in sorted(base.glob("**/*.wav"))[:300]:
+            if len(result) >= 200:
+                break
+            for path in islice(self._ordered_wavs(base), 300):
                 if len(result) >= 200:
                     break
                 resolved = path.resolve()

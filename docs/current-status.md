@@ -1,5 +1,10 @@
 # Current project status — 10 October 2026
 
+## Dashboard memory and polling, 29 December 2026, 19:34 UTC
+
+The dashboard now bounds overlapping polls and reads ATIS review details on demand. This is live after a dashboard-only restart. Long-term memory and reboot persistence remain unverified. [Measurements, checks and rollback](evidence/dashboard-memory-20261229.md)
+
+
 ## METEOR scheduling and reception, 29 December 2026
 
 The daily cap is removed. At 07:17 UTC the EVK had one claimed M2-3 pass and nine upcoming reservations, five of them conditional M2-4 passes. All three previous M2-4 captures finished but yielded zero frames. Weak, intermittent reception is the leading explanation. The precise RF cause remains open.

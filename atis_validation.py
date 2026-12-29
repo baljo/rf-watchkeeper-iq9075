@@ -21,7 +21,7 @@ def dashboard_response(root, token):
  with _dashboard_lock:
   if _dashboard_cache and _dashboard_cache[0]==key and time.monotonic()<_dashboard_cache[1]:
    return _dashboard_cache[2]
-  data=snapshot(root)
+  data=dashboard_index(root)
   data['control_token']=token
   body=json.dumps(data,allow_nan=False).encode()
   _dashboard_cache=(key,time.monotonic()+10,body)
@@ -192,12 +192,50 @@ def hold_marker(folder,until):
  if not (folder/'raw.wav').is_file():return False
  atomic(folder/'atis-validation-hold.json',{'until':until,'purpose':'bounded human ATIS review','permanent':False});return True
 
+@contextlib.contextmanager
+def review_reader(root):
+ # The existing validation timer owns synchronization. Polls never write or sync.
+ path=Path(root)/'data/atis-validation/review.sqlite3'
+ with contextlib.closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as c:
+  c.row_factory=sqlite3.Row
+  c.execute('BEGIN')
+  yield c
+
+def dashboard_index(root):
+ """Keep full active reviews and scores, fetch historical details on selection."""
+ with review_reader(root) as c:
+  rows=[]
+  for item in c.execute("""SELECT id,state,rank,
+       json_extract(data,'$.eligible') AS eligible,
+       json_extract(data,'$.capture_timestamp') AS stamp,
+       json_extract(data,'$.processing_status') AS status
+       FROM captures ORDER BY id DESC"""):
+   if item['state'] in ('needs_review','in_review','referenced'):
+    rows.append(dict(c.execute('SELECT * FROM captures WHERE id=?',(item['id'],)).fetchone()))
+   else:
+    rows.append(dict(id=item['id'],state=item['state'],rank=item['rank'],summary_only=True,
+                     data=dict(eligible=bool(item['eligible']),capture_timestamp=item['stamp'],
+                               processing_status=item['status'])))
+  judgements=dict(c.execute('SELECT capture_id,judgement FROM judgements'))
+ return _report(rows,judgements)
+
+def dashboard_capture(root,cid):
+ with review_reader(root) as c:
+  row=c.execute('SELECT * FROM captures WHERE id=?',(cid,)).fetchone()
+  if row is None:return None
+  labels=dict(c.execute('SELECT capture_id,judgement FROM judgements WHERE capture_id=?',(cid,)))
+ return _report([dict(row)],labels)['captures'][0]
+
 def snapshot(root=ROOT):
  sync(root)
  with db(root) as c:
   rows=[dict(r) for r in c.execute('SELECT * FROM captures ORDER BY id DESC')]
   judgements={r['capture_id']:r['judgement'] for r in c.execute('SELECT * FROM judgements')}
+ return _report(rows,judgements)
+
+def _report(rows,judgements):
  for r in rows:
+  if r.get('summary_only'):continue
   r['judgement']=judgements.get(r['id']);r['data']=json.loads(r['data']);r['reference']=json.loads(r['reference']) if r['reference'] else None
   for system in ('production','shadow','external'):
    if system!='external' or r['data'].get('external_raw_transcript'):r['data'][system+'_fields']=extract(r['data'].get(system+'_raw_transcript'))

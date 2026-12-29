@@ -15,7 +15,7 @@ class CapacityTests(unittest.TestCase):
         def snapshot(root):
             time.sleep(.02)
             return {'captures': []}
-        with patch.object(v, 'snapshot', side_effect=snapshot) as build:
+        with patch.object(v, 'dashboard_index', side_effect=snapshot) as build:
             with ThreadPoolExecutor(max_workers=4) as pool:
                 bodies=list(pool.map(lambda _: v.dashboard_response(Path('/tmp/cache-fixture'), 'test-token'),range(4)))
             self.assertEqual(build.call_count,1)

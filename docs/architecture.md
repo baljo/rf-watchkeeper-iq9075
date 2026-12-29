@@ -1,5 +1,10 @@
 # Architecture and data flow
 
+## Dashboard memory and polling, 29 December 2026, 19:34 UTC
+
+The HTTP server admits 24 handlers with a 15-second socket timeout and two concurrent reads per expensive polling route. The validation timer owns synchronization. The dashboard reads one SQLite snapshot, caches the compact index for ten seconds and retrieves candidate details by ID. Tower review starts from published score names, checks audio availability and applies the same review policy. The replay catalog stops at the original sorted prefix. [Measurements, checks and rollback](evidence/dashboard-memory-20261229.md)
+
+
 ## METEOR scheduling and reception, 29 December 2026
 
 The planner invokes meteor_evidence.py only when standard coverage is short for M2-4. It compares a verified earlier orbit from archived capture metadata with the selected orbit and checks recent SatNOGS Network observations. Each degraded reservation stores the element fingerprint, reference epoch, observation IDs, timing and elevation differences and expiry. Dispatch and dashboard geometry verify persisted evidence against the cache without fetching anything. Selection has no daily counter. Schedule locking, attempt protection, manual reservations and the 60-second separation remain in place.

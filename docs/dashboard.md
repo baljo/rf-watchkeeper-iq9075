@@ -1,5 +1,10 @@
 # Dashboard and APIs
 
+## Dashboard memory and polling, 29 December 2026, 19:34 UTC
+
+GET /api/atis/validation returns full active reviews and references plus compact historical rows marked summary_only. GET /api/atis/validation?capture=<id> loads an individual full row. Reload old tabs to use the detail route. The human review POST contract and selection criteria are unchanged. [Measurements, checks and rollback](evidence/dashboard-memory-20261229.md)
+
+
 `rf-watchkeeper-dashboard.service` runs `dashboard.py --host 0.0.0.0 --port 8080`. Browse `http://<EVK-address>:8080` on the trusted local network. Session-token checks protect write operations; this is not public multi-user authentication.
 
 | Route | Purpose |

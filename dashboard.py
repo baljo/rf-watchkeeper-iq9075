@@ -289,7 +289,37 @@ def snapshot(log_path, status_path, transcription_path=None, db_path=rf_store.DE
                              "satellites": True, "utilization": False}}
 
 
+class DashboardServer(ThreadingHTTPServer):
+    """Bound accepted work before ThreadingMixIn allocates a thread."""
+    def __init__(self, *args, **kwargs):
+        self.slots = threading.BoundedSemaphore(24)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 15
+    # Keep abandoned polls from queuing behind a slow scan or cache lock.
+    poll_slots = {route: threading.BoundedSemaphore(2) for route in (
+        '/api/audio', '/api/atis', '/api/atis/validation', '/api/atis/shadow',
+        '/api/tower', '/api/meteor', '/api/meteor/schedule',
+    )}
+
     def __init__(self, *args, log_path, status_path, transcription_path=None, db_path=rf_store.DEFAULT_DB, sensor_status_path=None, workflow=None, control_token=None, **kwargs):
         self.log_path, self.status_path, self.transcription_path = log_path, status_path, transcription_path
         self.db_path = db_path
@@ -386,6 +416,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.request_started = time.monotonic()
         route = urlsplit(self.path).path
+        slots = self.poll_slots.get(route)
+        if slots is None:
+            return self.get_route(route)
+        if not slots.acquire(blocking=False):
+            return self.respond({'error': 'Busy; retry shortly'}, status=503)
+        try:
+            return self.get_route(route)
+        finally:
+            slots.release()
+
+    def get_route(self, route):
         if route == "/api/adsb/positions":
             if urlsplit(self.path).query:
                 return self.respond({'error': 'This bounded endpoint accepts no parameters'}, status=400)
@@ -443,9 +484,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 data=atis_view.snapshot(ROOT, 'tower')
                 data['control_token']=self.control_token
-                data['recent_captures']=atis_view.recent(ROOT)
-                if parse_qs(urlsplit(self.path).query).get('review') in (['anomaly_candidate'], ['candidate_voice']):
-                    data['recent_captures']=atis_view.recent(ROOT, candidates_only=True)
+                filtered = parse_qs(urlsplit(self.path).query).get('review') in (['anomaly_candidate'], ['candidate_voice'])
+                data['recent_captures']=atis_view.recent(ROOT, candidates_only=filtered)
                 return self.respond(data)
             except (OSError, ValueError) as error:
                 return self.respond({'status':'unavailable','message':str(error)}, status=503)
@@ -457,6 +497,12 @@ class Handler(BaseHTTPRequestHandler):
         if route == '/api/atis/validation':
             try:
                 import atis_validation
+                query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+                if 'capture' in query:
+                    row = atis_validation.dashboard_capture(ROOT, query['capture'][0])
+                    if row is None:
+                        return self.respond({'error':'Capture unavailable'}, status=404)
+                    return self.respond(row)
                 return self.respond(atis_validation.dashboard_response(ROOT,self.control_token))
             except (OSError,ValueError,sqlite3.Error):
                 return self.respond({'error':'ATIS validation temporarily unavailable'},status=503)
@@ -557,7 +603,7 @@ def main():
         workflow=workflow,
         control_token=secrets.token_hex(32),
     )
-    with ThreadingHTTPServer((args.host, args.port), handler) as server:
+    with DashboardServer((args.host, args.port), handler) as server:
         print("RF Watchkeeper dashboard listening on {}:{}".format(args.host, args.port), flush=True)
         try:
             server.serve_forever()

@@ -1,5 +1,10 @@
 # Operation and service layout
 
+## Dashboard memory and polling, 29 December 2026, 19:34 UTC
+
+Reload existing dashboard tabs before reviewing ATIS recordings. Check rf-watchkeeper-atis-validation.timer if new records are missing. Overlapping expensive polls may receive HTTP 503 and retry on the next poll. Excess connections beyond the global limit are closed. To track memory, compare VmRSS, Threads and VmSwap in /proc/<dashboard-pid>/status across several history refreshes. [Measurements, checks and rollback](evidence/dashboard-memory-20261229.md)
+
+
 ## METEOR scheduling and reception, 29 December 2026
 
 Deploy meteor_evidence.py with meteor_pipeline.py and satellite_schedule.py. Remove obsolete max_passes_per_day and reviewed_m24_sha256 settings. Set m24_evidence_enabled to true to permit conditional M2-4 scheduling. Allow outbound HTTPS to network.satnogs.org alongside the existing element providers. Check plan warnings, tle_evidence and the schedule API after refreshing the plan. A warning can coexist with eligible degraded passes. Inspect the claim and dispatch journal during capture. Set the flag false and replan to return to strict coverage. Monitor free space and shared receiver occupancy as eligible passes increase.

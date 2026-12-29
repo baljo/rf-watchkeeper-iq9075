@@ -1,5 +1,6 @@
 """Read-only ATIS dashboard data; no receiver or model invocation."""
 import json
+import os
 import math
 import re
 from datetime import datetime, timezone
@@ -12,11 +13,13 @@ import atis_consensus
 def folder(root, kind="atis"):
     base=(Path(root)/'recordings'/kind).resolve()
     if not base.exists():return None
-    candidates=[p for p in base.iterdir() if p.is_dir() and not p.is_symlink() and (p/'capture.json').is_file()]
-    if not candidates:return None
-    latest=max(candidates,key=lambda p:p.name).resolve()
-    if latest.parent!=base:raise ValueError('ATIS directory outside recordings')
-    return latest
+    for name in sorted(os.listdir(base), reverse=True):
+        p=base/name
+        if not p.is_symlink() and (p/'capture.json').is_file():
+            latest=p.resolve()
+            if latest.parent!=base:raise ValueError('ATIS directory outside recordings')
+            return latest
+    return None
 
 def read(path):
     try:return json.loads(path.read_text(encoding='utf-8'))
@@ -183,10 +186,23 @@ def needs_tower_review(row):
 def recent(root, kind='tower', limit=20, end_recording=None, candidates_only=False):
     base=Path(root)/'recordings'/kind
     rows=[]
-    candidates=sorted((p for p in base.iterdir() if p.is_dir() and not p.is_symlink()
-                       and (p/'capture.json').is_file()),key=lambda p:p.name,reverse=True) if base.exists() else []
-    if end_recording is not None:candidates=[p for p in candidates if p.name<=end_recording]
-    for p in candidates:
+    # Sort names first. Only inspect paths until we have enough valid captures.
+    if not base.exists():return []
+    if candidates_only and kind=='tower':
+        # Review requires a published score and playable audio, even for pins.
+        scores=Path(root)/'evaluation/tower-anomaly/shadow'
+        if not scores.exists():return []
+        names=(n[:-5] for n in os.listdir(scores) if n.endswith('.json')
+               and re.fullmatch(r'\d{8}T\d{6}(?:\.\d{6})?Z',n[:-5]))
+    else:
+        names=os.listdir(base)
+    for name in sorted(names,reverse=True):
+        if end_recording is not None and name>end_recording:continue
+        p=base/name
+        if p.is_symlink():continue
+        if candidates_only and kind=='tower' and not (
+                (p/'listen.wav').is_file() or (p/'raw.wav').is_file()):continue
+        if not (p/'capture.json').is_file():continue
         try:
             stamp=datetime.strptime(p.name, '%Y%m%dT%H%M%S.%fZ' if '.' in p.name else '%Y%m%dT%H%M%SZ').replace(tzinfo=timezone.utc)
             row=snapshot(root,kind,p.name)
