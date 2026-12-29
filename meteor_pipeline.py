@@ -2,7 +2,7 @@
 import argparse
 import contextlib
 from datetime import datetime, timedelta, timezone
-import hashlib
+import meteor_evidence as evidence
 import json
 import math
 import os
@@ -19,14 +19,12 @@ import meteor_store
 import meteor_retention
 import meteor_frequency
 import meteor_recovery as recovery
-from zoneinfo import ZoneInfo
 
 ROOT = Path('/root/rf-watchkeeper')
 STATE = ROOT / 'data/meteor-auto'
 CAPTURE_SERVICE = 'meteor-auto-capture.service'
 SCHEDULER = 'rf-watchkeeper-scheduler.service'
 UTC = timezone.utc
-HELSINKI = ZoneInfo('Europe/Helsinki')
 
 
 def now():
@@ -100,7 +98,7 @@ def config(path):
               'max_tle_age_days': (0.1, 7), 'raw_retention_days': (1, 3650),
               'pre_margin': (0, 300), 'post_margin': (0, 300), 'preflight_seconds': (30, 300),
               'dispatch_lead_seconds': (5, 60), 'max_lateness_seconds': (0, 60),
-              'max_passes_per_day': (1, 8), 'decode_timeout_seconds': (1, 7200),
+              'decode_timeout_seconds': (1, 7200),
               'max_decode_attempts': (1, 10), 'decode_retry_seconds': (60, 86400)}
     for name, (low, high) in bounds.items():
         value = c[name]
@@ -180,14 +178,6 @@ def record_paths(p):
     return iq, iq.with_suffix('.json')
 
 
-def reviewed_tle(short, tle, c):
-    """Only a specifically reviewed pair can receive bounded extra coverage."""
-    digest = hashlib.sha256((tle['line1'] + '\n' + tle['line2']).encode('ascii')).hexdigest()
-    return (short == 'M2-4' and c['max_tle_age_days'] == 3
-            and min(c['pre_margin'], c['post_margin']) >= 90
-            and digest == c.get('reviewed_m24_sha256'))
-
-
 def predict(c, warnings=None):
     warnings = [] if warnings is None else warnings
     sys.path.insert(0, str(ROOT))
@@ -203,10 +193,17 @@ def predict(c, warnings=None):
         sat = planner.EarthSatellite(tle['line1'], tle['line2'], tle['name'], ts)
         epoch = sat.epoch.utc_datetime()
         expires = epoch + limit
-        if expires < end and reviewed_tle(short, tle, c) and start < epoch + timedelta(days=6):
-            expires = epoch + timedelta(days=6)
-            warnings.append(f'{short}: degraded prediction, reviewed TLE {epoch.isoformat()} '
-                            f'valid for recording only through {expires.isoformat()}')
+        proof, comparison = None, []
+        if (short == 'M2-4' and expires < end and start < epoch + evidence.MAX_AGE
+                and evidence.enabled(c)):
+            try:
+                expires, comparison, proof = evidence.evidence(
+                    planner, STATE, c, tle, epoch, ts, observer, start)
+                warnings.append(f'{short}: degraded TLE {epoch.isoformat()}, two recent SatNOGS '
+                                f'stations, conditional coverage through {expires.isoformat()}')
+            except Exception as exc:
+                detail = str(exc) if type(exc) is ValueError else type(exc).__name__
+                warnings.append(f'{short}: degraded coverage unavailable ({detail})')
         if epoch - start > limit or expires <= start:
             warnings.append(f'{short}: stale TLE from {epoch.isoformat()}, excluded')
             continue
@@ -221,6 +218,12 @@ def predict(c, warnings=None):
                 continue
             if row['los'] + timedelta(seconds=c['post_margin']) > expires:
                 continue
+            degraded = row['los'] + timedelta(seconds=c['post_margin']) > epoch + limit
+            if degraded:
+                match = evidence.agreement(row, comparison)
+                if not match:
+                    warnings.append(f"{short}: orbit disagreement at {row['tca'].isoformat()}, excluded")
+                    continue
             south = 0
             point = row['aos']
             while point <= row['los']:
@@ -233,11 +236,13 @@ def predict(c, warnings=None):
                      satellite=short, start=row['aos'].isoformat(), stop=row['los'].isoformat(),
                      peak=row['tca'].isoformat(), peak_deg=row['max_elevation'], peak_azimuth=row['tca_az'],
                      south_seconds=south, tle_epoch=epoch.isoformat(), tle_source=source,
-                     tle_degraded=row['los'] + timedelta(seconds=c['post_margin']) > epoch + limit,
+                     tle_degraded=degraded,
                      record_start=record_start.isoformat(),
                      record_stop=(row['los'] + timedelta(seconds=c['post_margin'])).isoformat(),
                      trigger=(record_start - timedelta(seconds=c['preflight_seconds'] + c['dispatch_lead_seconds'])).isoformat(),
                      **{k: c[k] for k in ('frequency', 'sample_rate', 'gain', 'device', 'pre_margin', 'post_margin', 'preflight_seconds')})
+            if degraded:
+                p['tle_evidence'] = dict(proof, **match)
             rows.append(p)
     if not usable:
         raise RuntimeError('No usable TLE, preserving plan. ' + ' / '.join(warnings))
@@ -245,21 +250,14 @@ def predict(c, warnings=None):
 
 
 def select(rows, c, manual, existing):
-    chosen, rejected, counts = [], [], {}
-    for reservation in manual:
-        if reservation.get('unit', '').startswith('meteor-'):
-            date = dt(reservation['start']).astimezone(HELSINKI).date().isoformat()
-            counts[date] = counts.get(date, 0) + 1
+    chosen, rejected = [], []
     protected = []
     for p in existing:
         if p['status'] not in ('planned', 'skipped'):
-            date = dt(p['start']).astimezone(HELSINKI).date().isoformat()
-            counts[date] = counts.get(date, 0) + 1
             # Capture-history records have recording bounds, but no dispatcher trigger.
             protected.append(dict(start=p.get('trigger', p['record_start']), stop=p['record_stop']))
     ids = {p['id'] for p in existing if p['status'] not in ('planned', 'skipped')}
     for p in sorted(rows, key=lambda p: (-p['south_seconds'], -p['peak_deg'], p['start'])):
-        date = dt(p['start']).astimezone(HELSINKI).date().isoformat()
         reason = None
         if p['id'] in ids:
             reason = 'already attempted'
@@ -269,15 +267,12 @@ def select(rows, c, manual, existing):
             reason = 'insufficient south-window visibility'
         elif any(overlap(p, r) for r in manual + protected):
             reason = 'existing reservation overlaps'
-        elif counts.get(date, 0) >= c['max_passes_per_day']:
-            reason = 'daily limit'
         if reason:
             rejected.append(dict(id=p['id'], reason=reason))
         else:
             p = dict(p, status='planned')
             chosen.append(p)
             protected.append(dict(start=p['trigger'], stop=p['record_stop']))
-            counts[date] = counts.get(date, 0) + 1
     return sorted(chosen, key=lambda p: p['trigger']), rejected
 
 
@@ -294,7 +289,7 @@ def plan(c, dry):
     with lock('schedule'):
         previous = plans()
         old = previous['passes']
-        # Completed attempt records also enforce daily limits across replanning.
+        # Protect prior attempts and active claims across replanning.
         attempted = {p['id']: p for p in old if p['status'] not in ('planned', 'skipped')}
         for path in records():
             p = read(path)['pass']
@@ -352,6 +347,14 @@ def run_capture(argv, stream, timeout):
             reader.join(timeout=5)
 
 
+def valid_degraded_claim(p, c):
+    try:
+        tle = read(ROOT / 'data/meteor_tles.json')['M2-4']
+        return evidence.supported(p, tle, c, dt(p['tle_epoch']))
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
+
+
 def dispatch(c):
     if not c['enabled']:
         return
@@ -379,6 +382,8 @@ def dispatch(c):
             if p['status'] != 'planned' or now() < dt(p['trigger']):
                 continue
             reason = satellite_busy()
+            if p.get('tle_degraded') and not valid_degraded_claim(p, c):
+                reason = 'invalid degraded orbit evidence'
             if now() > dt(p['record_start']) + timedelta(seconds=c['max_lateness_seconds']):
                 reason = 'missed capture window'
             if any(overlap(p, r) for r in reservations()):

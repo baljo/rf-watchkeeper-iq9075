@@ -117,7 +117,7 @@ curl -f http://localhost:8080/api/atis
 curl -f http://localhost:8080/api/meteor/schedule
 ```
 
-Planner dry-run can refresh the TLE cache but does not save a plan or take SDR ownership. Privately check observer settings, UTC/Helsinki times, correct NORAD identities, TLE freshness through the entire window, plausible geometry, disk headroom and manual reservations. An empty valid plan can be normal; stale elements must fail closed. Review the 36-hour window, 10-degree horizon, 25-degree minimum peak and south-sector filter for your site; four passes are a limit, not a guarantee.
+Planner dry-run can refresh the TLE cache but does not save a plan or take SDR ownership. Privately check observer settings, UTC/Helsinki times, correct NORAD identities, TLE freshness through the entire window, plausible geometry, disk headroom and manual reservations. An empty valid plan can be normal; stale elements must fail closed. Review the 36-hour window, 10-degree horizon, 25-degree minimum peak and south-sector filter for your site; there is no daily cap. Install meteor_evidence.py alongside meteor_pipeline.py. See [conditional coverage](meteor.md) before enabling m24_evidence_enabled.
 
 After enabling ordinary scheduling in a clear window, observe normal slots instead of launching a second receiver:
 

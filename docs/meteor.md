@@ -1,5 +1,11 @@
 # METEOR current behavior
 
+## METEOR scheduling and reception, 29 December 2026
+
+This replaces the December 28 fingerprint exception and the daily quota. The normal three-day rule applies to both objects. With m24_evidence_enabled set to true and at least 90 seconds of margin on each side, M2-4 may use conditional coverage only. Two distinct SatNOGS stations must report good observations at the configured frequency on the same orbit within 12 hours. An earlier validated orbit from 1–4 days before the selected epoch must agree on rise, peak and set within 15 seconds and peak altitude within 1°. Recording must finish within both ten days of epoch and 36 hours of the older qualifying report. These are engineering limits. Missing evidence leaves normal coverage intact. The four-pass limit no longer applies. Conflicts still favor south-sector duration, elevation and then earlier rise.
+
+[Live schedule, IQ diagnosis, tests and rollback](evidence/meteor-policy-20261229.md)
+
 ## METEOR orbital coverage, 28 December 2026
 
 Keep the ordinary limit of 72 hours through recording stop. The reviewed December 23 M2-4 pair has a one-off six-day ceiling after historical timing comparisons and recent reception evidence. Its warning remains visible. Replacement elements receive the normal limit. No automatic renewal. Rank eligible passes by south-sector seconds, then peak elevation, then earlier rise. Enforce four attempts per Helsinki day across both objects and at least 60 seconds between recording stop and the next trigger.
@@ -23,9 +29,9 @@ Verified 2026-10-05. Reuse [METEOR_AUTOMATION.md](legacy/meteor-automation.md) f
 
 ## Current operation
 
-`meteor-config.json` enables automation, disables deletion (`cleanup_enabled: false`), and selects V4MAIN01 at 137900000 Hz, gain 49.6 dB, **256000 samples/sec**. Current active and future managed plan entries also use 256000. Historical pass metadata retains its actual recording rate; do not rewrite old 1024000 recordings to match today's configuration.
+`meteor-config.json` enables automation, enables gated cleanup (`cleanup_enabled: true`), and selects V4MAIN01 at 137900000 Hz, gain 49.6 dB, **256000 samples/sec**. Current active and future managed plan entries also use 256000. Historical pass metadata retains its actual recording rate; do not rewrite old 1024000 recordings to match today's configuration.
 
-Planning uses a 36-hour window, 10-degree horizon, minimum peak 25 degrees, at least 60 seconds in azimuth 120–240, and four passes per Helsinki day, respecting manual reservations. Capture margins are 90 seconds with 120-second preflight. Planning, dispatch, processing and cleanup timers are active; cleanup remains gated off by configuration. Persistent pass records and logs are under `data/meteor-auto/`.
+Planning uses a 36-hour window, 10-degree horizon, minimum peak 25 degrees, at least 60 seconds in azimuth 120–240, and no daily cap, respecting manual reservations. Capture margins are 90 seconds with 120-second preflight. Planning, dispatch, processing and cleanup timers are active; cleanup remains subject to retention and protection checks. Persistent pass records and logs are under `data/meteor-auto/`.
 
 EVK SatDump runs `meteor_m2-x_lrpt` on unsigned `cu8` IQ with the recorded sample rate and explicit M2-3/M2-4 selection. Native package/image identity and restrictions remain documented in the existing EVK decoder guide. Decoder availability does not establish useful imagery.
 

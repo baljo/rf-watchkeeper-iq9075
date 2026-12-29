@@ -1,5 +1,11 @@
 # Current project status — 10 October 2026
 
+## METEOR scheduling and reception, 29 December 2026
+
+The daily cap is removed. At 07:17 UTC the EVK had one claimed M2-3 pass and nine upcoming reservations, five of them conditional M2-4 passes. All three previous M2-4 captures finished but yielded zero frames. Weak, intermittent reception is the leading explanation. The precise RF cause remains open.
+
+[Live schedule, IQ diagnosis, tests and rollback](evidence/meteor-policy-20261229.md)
+
 ## METEOR orbital coverage, 28 December 2026
 
 At 07:45 UTC the active plan and dashboard agreed on one claimed M2-3 recording and seven future reservations, including three M2-4. Public feeds still showed the December 23 epoch. Only the reviewed M2-4 pair is eligible for degraded scheduling through December 29 at 04:35:17 UTC. Future reception remains unverified.

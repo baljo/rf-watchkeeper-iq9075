@@ -1,4 +1,4 @@
-import hashlib
+import meteor_evidence as ev
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -57,28 +57,76 @@ class Elements(unittest.TestCase):
                 patch.object(s, 'fetch_satnogs', return_value=dict(OLD, line2=OLD['line2'][:-1]+'0')):
             self.assertEqual(s.load_satellites([])[-1], ('M2-4', OLD, 'CACHE'))
 
-    def test_review_is_specific_and_bounded(self):
-        digest = hashlib.sha256((OLD['line1']+'\n'+OLD['line2']).encode()).hexdigest()
-        cfg = dict(CFG, reviewed_m24_sha256=digest, hours=48)
-        self.assertFalse(m.reviewed_tle('M2-3', OLD, cfg))
-        self.assertFalse(m.reviewed_tle('M2-4', TLE, cfg))
-        self.assertFalse(m.reviewed_tle('M2-4', OLD, dict(cfg, post_margin=89)))
-        with patch.object(s, 'fetch_tle', side_effect=[TLE, OLD]*2):
+    def report(self, station):
+        return dict(id=station+100, ground_station=station, norad_cat_id=59051, status='good',
+                    observation_frequency=137900000, start=(NOW-timedelta(hours=2)).isoformat(),
+                    end=(NOW-timedelta(hours=1)).isoformat(), tle1=OLD['line1'], tle2=OLD['line2'])
+
+    def test_two_recent_independent_stations(self):
+        ts = s.load.timescale(builtin=True)
+        a, b = self.report(1), self.report(2)
+        b['tle1'] = b['tle1'].replace('00000+0','00000-0')[:-1]+'1'
+        self.http.side_effect = None
+        for bad in [dict(b, ground_station=1), dict(b, id=a['id']), dict(b, norad_cat_id=57166),
+                    dict(b, observation_frequency=137100000), dict(b, status='bad'),
+                    dict(b, end=(NOW+timedelta(seconds=1)).isoformat()),
+                    dict(b, start=(NOW-timedelta(hours=13)).isoformat()), dict(b, tle2=TLE['line2'])]:
+            self.http.return_value.json.return_value = [a,bad]
+            with self.assertRaises(ValueError):
+                ev.observations(s, OLD, ts, NOW, CFG['frequency'])
+        self.http.return_value.json.return_value = [a,b]
+        self.assertEqual(len(ev.observations(s, OLD, ts, NOW, CFG['frequency'])), 2)
+
+    def test_evidence_and_dispatch(self):
+        cfg = dict(CFG, m24_evidence_enabled=True, hours=48)
+        prior = dict(name='M2-4',
+                     line1='1 59051U 24039A   26355.85469352 -.00000022  00000+0  99694-5 0  9997',
+                     line2='2 59051  98.7299 313.0417 0007012 356.1591   3.9532 14.22446723145945')
+        (self.root/'passes/m24-test').mkdir(parents=True)
+        (self.root/'data').mkdir()
+        m.save(self.root/'passes/m24-test/pass.json', dict(capture=dict(pass_conditions=dict(tle=prior))))
+        self.http.side_effect = None
+        self.http.return_value.json.return_value = [self.report(1), self.report(2)]
+        with patch.object(s,'fetch_tle',side_effect=[TLE,OLD]), patch.object(s,'fetch_satnogs',return_value=OLD):
             warnings = []
-            rows = [p for p in m.predict(cfg, warnings) if p['satellite']=='M2-4']
-            self.assertTrue(rows)
-            self.assertTrue(any('degraded' in w for w in warnings))
-            expiry = s.validated_epoch(OLD,59051,s.load.timescale(builtin=True))+timedelta(days=6)
-            self.assertTrue(all(p['tle_degraded'] and m.dt(p['record_stop']) <= expiry for p in rows))
-            invalid = [dict(rows[0], tle_degraded=False),
-                       dict(rows[0], record_stop=(expiry+timedelta(seconds=1)).isoformat())]
-            errors = []
-            schedule.geometry(rows+invalid, cfg, errors, {'M2-4': OLD})
-            self.assertTrue(all('start_azimuth' in p for p in rows))
-            self.assertEqual(len(errors), 2)
-            self.assertFalse(any('start_azimuth' in p for p in invalid))
-            m.now.return_value = expiry
-            self.assertFalse(any(p['satellite']=='M2-4' for p in m.predict(cfg)))
+            rows = [p for p in m.predict(cfg,warnings) if p['satellite']=='M2-4']
+        self.assertTrue(rows, warnings)
+        self.assertTrue(any('degraded' in w for w in warnings))
+        expiry = NOW+timedelta(hours=35)
+        self.assertTrue(all(p['tle_degraded'] and m.dt(p['record_stop']) <= expiry for p in rows))
+        invalid = [dict(rows[0], tle_degraded=False), dict(rows[0], tle_evidence={}),
+                   dict(rows[0], record_stop=(expiry+timedelta(seconds=1)).isoformat())]
+        errors = []
+        schedule.geometry(rows+invalid, cfg, errors, {'M2-4': OLD})
+        self.assertTrue(all('start_azimuth' in p for p in rows))
+        self.assertEqual(len(errors), len(invalid))
+        with patch.object(m,'ROOT',self.root):
+            m.save(self.root/'data/meteor_tles.json', {'M2-4': OLD})
+            self.assertTrue(m.valid_degraded_claim(rows[0],cfg))
+            for bad in invalid:
+                self.assertFalse(m.valid_degraded_claim(bad,cfg))
+            for changes in [dict(post_margin=89),dict(m24_evidence_enabled=False)]:
+                self.assertFalse(m.valid_degraded_claim(rows[0],dict(cfg,**changes)))
+            m.save(self.root/'data/meteor_tles.json', {'M2-4': prior})
+            self.assertFalse(m.valid_degraded_claim(rows[0],cfg))
+
+    def test_drift_limits(self):
+        row = dict(aos=NOW, tca=NOW, los=NOW, max_elevation=55)
+        self.assertIsNone(ev.agreement(row, []))
+        self.assertIsNone(ev.agreement(row, [dict(row, max_elevation=53)]))
+        for k in ('aos','tca','los'):
+            self.assertIsNone(ev.agreement(row, [dict(row, **{k:NOW+timedelta(seconds=16)})]))
+
+    def test_no_evidence_or_too_old(self):
+        cfg = dict(CFG, m24_evidence_enabled=True)
+        with patch.object(s,'fetch_tle',side_effect=[TLE,OLD]*2):
+            warnings = []
+            self.assertEqual({p['satellite'] for p in m.predict(cfg,warnings)}, {'M2-3'})
+            self.assertTrue(any('unavailable' in w for w in warnings))
+            m.now.return_value = s.validated_epoch(OLD,59051,s.load.timescale(builtin=True))+ev.MAX_AGE
+            with patch.object(ev,'evidence') as fetch, self.assertRaises(RuntimeError):
+                m.predict(cfg)
+            fetch.assert_not_called()
 
     def test_shared_receiver(self):
         def candidate(key, minute, score):
@@ -87,7 +135,10 @@ class Elements(unittest.TestCase):
                         record_stop=(start+timedelta(minutes=10)).isoformat(),
                         south_seconds=score, peak_deg=50)
         a = candidate('m23', 10, 100)
-        cfg = dict(min_south_seconds=60, max_passes_per_day=4)
+        cfg = dict(min_south_seconds=60)
+        many = [candidate(str(i), 10+20*i, 100) for i in range(10)]
+        self.assertEqual(len(m.select(many, cfg, [], [])[0]), 10)
+        self.assertFalse(m.select([a], cfg, [dict(start=a['trigger'],stop=a['record_stop'])], [])[0])
         for minute, score in [(15, 110), (20.5, 90), (20.5, 110), (21, 110)]:
             b = candidate('m24', minute, score)
             chosen, rejected = m.select([a,b], cfg, [], [])

@@ -1,5 +1,11 @@
 # Architecture and data flow
 
+## METEOR scheduling and reception, 29 December 2026
+
+The planner invokes meteor_evidence.py only when standard coverage is short for M2-4. It compares a verified earlier orbit from archived capture metadata with the selected orbit and checks recent SatNOGS Network observations. Each degraded reservation stores the element fingerprint, reference epoch, observation IDs, timing and elevation differences and expiry. Dispatch and dashboard geometry verify persisted evidence against the cache without fetching anything. Selection has no daily counter. Schedule locking, attempt protection, manual reservations and the 60-second separation remain in place.
+
+[Live schedule, IQ diagnosis, tests and rollback](evidence/meteor-policy-20261229.md)
+
 ## METEOR orbital coverage, 28 December 2026
 
 The hourly planner checks CelesTrak by catalog number, the validated cache and, if the primary fails validation or cannot cover the forecast, SatNOGS DB. The latter has a separate delivery path but can share the same catalog origin. Newest validated epoch wins per object. A local fingerprint can authorize bounded degraded M2-4 predictions. The read-only schedule helper checks that fingerprint and plan epoch before displaying degraded directions. Turnaround protection now works in either scoring order.

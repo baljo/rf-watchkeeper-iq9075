@@ -1,5 +1,11 @@
 # Operation and service layout
 
+## METEOR scheduling and reception, 29 December 2026
+
+Deploy meteor_evidence.py with meteor_pipeline.py and satellite_schedule.py. Remove obsolete max_passes_per_day and reviewed_m24_sha256 settings. Set m24_evidence_enabled to true to permit conditional M2-4 scheduling. Allow outbound HTTPS to network.satnogs.org alongside the existing element providers. Check plan warnings, tle_evidence and the schedule API after refreshing the plan. A warning can coexist with eligible degraded passes. Inspect the claim and dispatch journal during capture. Set the flag false and replan to return to strict coverage. Monitor free space and shared receiver occupancy as eligible passes increase.
+
+[Live schedule, IQ diagnosis, tests and rollback](evidence/meteor-policy-20261229.md)
+
 ## METEOR orbital coverage, 28 December 2026
 
 Inspect `journalctl -u rf-watchkeeper-meteor-plan`, `data/meteor_tles.json`, `data/meteor-auto/plan.json` and `/api/meteor/schedule`. Compare epochs and recording stops, independent of fetch time. SatNOGS requires outbound HTTPS to db.satnogs.org. No credentials. Check the upstream field on SatNOGS cache entries. While recording, dispatch leaves its previous notice in place. After capture, check the next dispatch tick. Removing the optional `reviewed_m24_sha256` from meteor-config.json and replanning restores strict policy. Never automatically repin an old orbit. Leave the key absent on new installations.

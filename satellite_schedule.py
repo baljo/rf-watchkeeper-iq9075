@@ -45,7 +45,7 @@ def geometry(rows, config, warnings, tle_cache=None):
     # Use the planner's existing TLE cache only. No fetch, plan write or scheduling.
     try:
         import satellite_planner as planner
-        from meteor_pipeline import reviewed_tle
+        from meteor_evidence import supported
         cache = tle_cache if tle_cache is not None else json.loads((ROOT / 'data/meteor_tles.json').read_text())
         ts = planner.load.timescale(builtin=True)
         observer = planner.wgs84.latlon(config['latitude'], config['longitude'], elevation_m=config['observer_elevation_m'])
@@ -59,10 +59,7 @@ def geometry(rows, config, warnings, tle_cache=None):
             if sat.model.satnum != planner.SATELLITES[row['satellite']]['norad']:
                 raise ValueError('Unexpected NORAD ID')
             epoch = sat.epoch.utc_datetime()
-            reviewed = (row.get('tle_degraded') is True and reviewed_tle(row['satellite'], tle, config)
-                        and epoch == dt(row['tle_epoch'])
-                        and epoch <= dt(row['start']) <= dt(row['stop']) <= dt(row['record_stop'])
-                        and dt(row['record_stop']) <= epoch + timedelta(days=6))
+            reviewed = supported(row, tle, config, epoch)
             if not reviewed and max(abs(dt(row[key])-epoch) for key in ('start', 'stop')) > timedelta(days=config['max_tle_age_days']):
                 raise ValueError('Cached orbital elements are too old')
             row['start_azimuth'] = planner.angle_at(sat, observer, ts.from_datetime(dt(row['start'])))[1]
@@ -73,7 +70,7 @@ def geometry(rows, config, warnings, tle_cache=None):
                 if peaks:
                     t, (alt, az) = max(peaks, key=lambda item:item[1][0])
                     row.update(peak=t.utc_datetime().isoformat(), peak_deg=alt, peak_azimuth=az)
-            row['geometry_source'] = 'Reviewed TLE (degraded)' if reviewed else 'Cached TLE'
+            row['geometry_source'] = 'Evidence-checked TLE (degraded)' if reviewed else 'Cached TLE'
             row['tle_epoch'] = sat.epoch.utc_datetime().isoformat()
         except (ValueError, KeyError, OSError) as error:
             warnings.append(row['satellite'] + ': ' + str(error))
