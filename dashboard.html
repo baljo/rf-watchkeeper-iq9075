@@ -27,7 +27,16 @@ th{color:var(--muted);font-size:13px;font-weight:650}
 .pass-schedule{min-width:1040px}.pass-schedule th{text-align:center;background:#e7eef5;color:#142235}.pass-schedule td{text-align:center}.pass-schedule .peak{font-weight:700}.pass-schedule tr.next-pass{background:#fff8bf}.pass-schedule small{display:block;white-space:normal;max-width:210px}.pass-schedule caption{text-align:left;color:var(--muted);font-size:14px;padding-bottom:12px}.pass-schedule .status{color:var(--accent);font-weight:650}
 #atis-consensus td{white-space:normal;overflow-wrap:anywhere}#atis-consensus{margin-bottom:24px}#atis-consensus th:first-child,#atis-consensus td:first-child{min-width:135px}#atis-recent details{border-top:1px solid var(--line);padding:16px 0}#atis-recent summary{cursor:pointer;font-weight:650;line-height:1.6}#atis-recent td{white-space:normal;overflow-wrap:anywhere}#atis-recent pre{font:inherit;font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);padding:14px;border-radius:8px}#atis-recent h3{font-size:16px;margin:18px 0 8px}
 </style></head><body>
-<nav style="padding:12px"><a href="/adsb">ADS-B Live — receiver, aircraft and restoration status</a></nav><main>
+<nav style="padding:12px"><a href="/adsb">ADS-B Live — receiver, aircraft and restoration status</a>
+<a id="open-rally" data-rally-host="" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:4px 12px;padding:8px 14px;border:1px solid currentColor;border-radius:8px;font-weight:600">Open Rally &#8599;</a>
+<script>
+{
+  const link = document.getElementById("open-rally");
+  const host = link.dataset.rallyHost || location.hostname;
+  link.href = "http://" + host + ":9076/";
+}
+</script>
+</nav><main>
 <div id="rf-watchdog-alert" role="alert" hidden style="padding:14px 18px;font-weight:700;border-left:5px solid currentColor"></div>
 <div id="acquisition-mode" role="status" hidden style="padding:16px;background:#fff1cc;color:#643c00;font-weight:bold">RF Watchkeeper suspended - acquisition paused; dashboard and retention remain available.</div>
 <header><div><div class="eyebrow">Dragonwing IQ-9075 EVK · Local RF observatory</div><h1>RF Watchkeeper</h1><div class="muted">Dual-SDR RF monitoring</div></div><div id="connection" class="pill">Connecting…</div></header>

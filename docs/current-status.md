@@ -1,5 +1,9 @@
 # Current project status — 10 October 2026
 
+## Open Rally, 2027-01-01 17:43 UTC
+
+Open Rally is live next to ADS-B Live. Chrome navigation, Rally replay and standby were verified while the receiver was disconnected. Watchkeeper's existing pause lasts until resume or boot. No production RF reception or unattended check was performed. [Open Rally deployment](evidence/rally-link-20270101.md).
+
 ## Dashboard memory and polling, 29 December 2026, 19:34 UTC
 
 The dashboard now bounds overlapping polls and reads ATIS review details on demand. This is live after a dashboard-only restart. Long-term memory and reboot persistence remain unverified. [Measurements, checks and rollback](evidence/dashboard-memory-20261229.md)

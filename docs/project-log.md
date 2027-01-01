@@ -455,3 +455,8 @@ Removed the inherited daily cap by user request. Deployed meteor_evidence.py, me
 ### Dashboard memory and polling, 29 December 2026, 19:34 UTC
 
 After a dashboard OOM, updated dashboard.py, dashboard.html, atis_validation.py, atis_view.py and audio_workflow.py. Added regression coverage, bounded concurrent polls and avoided full historical parsing and unnecessary audio scans. Two dashboard-only restarts took place between passes at 19:31 and 19:34 UTC. The scheduler stayed active. Two legacy Tower label checks also fail on the original code. No receiver, scoring, retention or schedule changes. [Measurements, checks and rollback](evidence/dashboard-memory-20261229.md)
+
+
+### 2027-01-01 17:43 UTC - Open Rally navigation
+
+Added the requested external link in dashboard.html. The running service reads HTML per request. Verified matching served bytes and browser navigation without restarting Watchkeeper. Acquisition remained paused. Boot and unattended verification pending. [Open Rally deployment](evidence/rally-link-20270101.md) includes tests and rollback.

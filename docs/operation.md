@@ -1,5 +1,9 @@
 # Operation and service layout
 
+## Open Rally, 2027-01-01 17:43 UTC
+
+Refresh the Watchkeeper tab and choose Open Rally in the top navigation. A separate tab opens Flight studio over Tailscale. The viewing device must belong to the same Tailscale user as the board. The camera stays off until requested. On installations accessed through a LAN alias, set data-rally-host on the live link to the board's private Tailscale IPv4. Leave private values out of Git. [Open Rally deployment](evidence/rally-link-20270101.md).
+
 ## Dashboard memory and polling, 29 December 2026, 19:34 UTC
 
 Reload existing dashboard tabs before reviewing ATIS recordings. Check rf-watchkeeper-atis-validation.timer if new records are missing. Overlapping expensive polls may receive HTTP 503 and retry on the next poll. Excess connections beyond the global limit are closed. To track memory, compare VmRSS, Threads and VmSwap in /proc/<dashboard-pid>/status across several history refreshes. [Measurements, checks and rollback](evidence/dashboard-memory-20261229.md)

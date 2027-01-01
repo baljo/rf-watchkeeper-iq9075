@@ -1,5 +1,9 @@
 # Architecture and data flow
 
+## Open Rally, 2027-01-01 17:43 UTC
+
+Open Rally is a navigation link to a separate private service on port 9076. The dashboard does not poll Rally, proxy its video or start the camera. No RF service, acquisition policy or startup dependency changed. [Open Rally deployment](evidence/rally-link-20270101.md).
+
 ## Dashboard memory and polling, 29 December 2026, 19:34 UTC
 
 The HTTP server admits 24 handlers with a 15-second socket timeout and two concurrent reads per expensive polling route. The validation timer owns synchronization. The dashboard reads one SQLite snapshot, caches the compact index for ten seconds and retrieves candidate details by ID. Tower review starts from published score names, checks audio availability and applies the same review policy. The replay catalog stops at the original sorted prefix. [Measurements, checks and rollback](evidence/dashboard-memory-20261229.md)

@@ -1,0 +1,10 @@
+# Open Rally navigation, 2027-01-01 17:43 UTC
+
+The board's operational dashboard includes other local changes. Applied the same single navigation insertion to the board and the public branch separately, with the destination set only on the board. No private HTML, address, video or runtime logs published. The public link defaults to the current hostname and port 9076. Use Watchkeeper over the board's Tailscale IPv4 or supply a private override locally. Camera access is separate from Watchkeeper.
+
+## Evidence and completion check
+
+- Rules 1-3. Inspected running services, dashboard.py and live HTML. Backed up dashboard.html and four affected guides under backups/rally-link-20270101. Private live.patch preserves the exact operational change. The public commit captures the sanitized diff. A UTF-8 comparison encountered a preexisting encoding difference. Retried byte-wise and preserved non-navigation bytes.
+- Checks: curl -fsS http://127.0.0.1:8080/ | sha256sum matched sha256sum dashboard.html before and after the edit. systemctl is-active rf-watchkeeper-dashboard returned active. In Chrome, opened Watchkeeper, verified ADS-B Live remained present and selected Open Rally. Separate tab showed the existing 228-frame replay and 37 tracked frames, without requesting camera access. The RF pause indicator remained visible. A separate Rally manual capture test saved 157 frames at 30 FPS with zero duplicates.
+- Rules 4-8. Updated project log, operation, architecture and current status. Implemented, tested and served immediately. No service restart or reboot performed. No unattended, RF coexistence or reception acceptance. To roll back, reverse just the navigation hunk from the private patch after checking for subsequent edits, or restore dashboard.html from the backup if unchanged since deployment. Reload the page. No Watchkeeper restart required.
+- Rules 9-11. No dataset counts needed. Private settings remain outside Git. No changes to RF configuration, acquisition, retention, recovery, models, scheduling or historical evidence. The Rally startup service is documented separately in the Rally project.
